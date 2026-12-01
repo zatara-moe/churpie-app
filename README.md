@@ -1,5 +1,17 @@
 # churpie.
 
+**What it is:** A group video card that edits itself. Everyone records 15 seconds from one shared link, and the clips are stitched into one reel automatically.
+
+**Who it's for:** Anyone organizing a birthday, farewell or thank-you video who doesn't want to chase people for clips or edit them by hand. Built on Cloudflare Workers, D1 and an FFmpeg stitcher.
+
+**Live:** [churpie.me](https://churpie.me)
+
+Built by [David Zatara](https://davidzatara.com) in partnership with Gage Stone.
+
+---
+
+*The notes below are for maintaining the project.*
+
 a group video card that edits itself and plays like a reel.
 
 One link to share. People open it on any phone, record 15 seconds (or upload, or write), no sign-in needed. The host previews, hides anything, taps send. A stitcher weaves one reel: blurred-fill framing (no black bars), leveled sound, music ducked under voices, name stickers, a title card with the prompt, an end card. The recipient opens an envelope, watches, saves it to their phone. Fourteen days after the reel is made, everything is deleted.
