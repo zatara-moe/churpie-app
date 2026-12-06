@@ -152,8 +152,9 @@
 
   <!-- step 3: the card -->
   <form id="step3" class="stack card hidden" autocomplete="off">
-    <h1>Make the cover</h1>
+    <h1 id="coverH">Make the cover</h1>
     <p class="muted" id="coverSub">It's the first thing they see when they press play. Pick a look and a song. You can change both later.</p>
+    <button type="button" class="btn outline hidden" id="lookToggle" style="align-self: flex-start; width: auto">Change the look or song</button>
     <div id="themes"></div>
     <h2 style="margin-top: 8px">Where should we send your card?</h2>
     <div id="googleBox" class="stack hidden" style="gap: 8px; align-items: center">
@@ -187,7 +188,7 @@
   <section id="checkEmail" class="stack hidden card" style="gap: 12px; text-align: center; align-items: center; padding: 32px 20px">
     <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
     <h1>Check your email.</h1>
-    <p class="muted">We sent your card for <span id="checkFirst"></span> to <b id="checkTo"></b>. Open it to get your invite link.</p>
+    <p class="muted">We sent your card for <span id="checkFirst"></span> to <b id="checkTo"></b>. Open it to see who's in and to send the video when you're ready.</p>
     <p class="muted">It can take a minute. If it's not in your inbox, look in Spam or Promotions.</p>
     <a class="hidden dlc-back" href="#" style="display:block; text-align:left; text-decoration:none; color:inherit; background: var(--amber-pale, #F3EBD8); border-radius: 14px; padding: 12px 14px; font-size: 15px; line-height: 1.45"></a>
     <div class="row" style="width: 100%" id="mailApps"></div>
@@ -231,8 +232,12 @@
       <button class="btn tile" id="viaMore" type="button"><span class="ico" style="background:#D4266A"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8h16v-8"/><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/></svg></span>Other apps</button>
       <button class="btn tile" id="viaQR" type="button"><span class="ico" style="background:#C68B00"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h7v7H3zm2 2v3h3V5zm9-2h7v7h-7zm2 2v3h3V5zM3 14h7v7H3zm2 2v3h3v-3zm9-2h3v3h-3zm4 0h3v3h-3zm-4 4h3v3h-3zm4 0h3v3h-3z"/></svg></span>QR code</button>
     </div>
-    <div id="qrBox" class="hidden stack"><div id="qr"></div><p class="ghost" style="text-align:center">For a party or a room full of people. They point their phone camera here.</p></div>
+    <div id="qrBox" class="hidden stack"><div id="qr"></div><p class="ghost" id="qrNote" style="text-align:center">For a party or a room full of people. They point their phone camera here.</p></div>
 
+    <div class="hidden" id="emailNotice" style="background: var(--amber-pale, #FAEEDA); border-radius: 14px; padding: 14px; font-size: 15px; line-height: 1.45">
+      <b>One more thing: check your email.</b><br>We sent your private card link to <b id="emailNoticeTo"></b>. Open it to see who's in and, when you're ready, to send the video. People can start adding now.
+      <button type="button" class="btn quiet" id="emailNoticeBtn" style="min-height: 0; padding: 8px 0 0; width: auto">Didn't get it? Fix or resend</button>
+    </div>
     <div class="host-card">
       <div class="hd"><div class="key"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9"/><path d="M17 6l3 3"/></svg></div><h3>Save your card link</h3></div>
       <p class="muted">This link is your key. It's how you get back to see who's in, hide any message, and send <span id="firstName3"></span> the finished reel.</p>
@@ -329,6 +334,11 @@ if (picked) { state.moment = picked.id; state.vibe = picked.vibe; fitBlessing();
 $('#occChange').onclick = () => { $('#moments').classList.remove('folded'); $('#occChange').classList.add('hidden') }
 // arriving from a closed or full card (/new?for=Rosa) starts a card for the same person
 const forName = new URLSearchParams(location.search).get('for')
+// the DLC start box hands over the host's name and the verse that fits its page, so neither is asked again
+const hostParam = (new URLSearchParams(location.search).get('host') || '').slice(0, 60)
+if (hostParam) $('#step1 [name=hostName]').value = hostParam
+const verseParam = new URLSearchParams(location.search).get('verse')
+if (verseParam && VERSES[verseParam]) state.verse = verseParam
 if (forName) $('#step1 [name=recipientName]').value = forName.slice(0, 60)
 // they already picked a name and a moment on the home page, so the next thing to fill is their own name
 if (forName && picked) setTimeout(() => $('#step1 [name=hostName]').focus({ preventScroll: true }), 300)
@@ -426,6 +436,12 @@ function fitCopy() {
 // step 3: the cover designer (public/designer.js), the same moving cover the reel opens with
 let designer = null
 function renderThemes() {
+  if (state.moment === 'blessing' && state.design) state.design = { ...state.design, verse: state.verse, gift: state.gift } // the cover preview shows their verse
+  if (fromDlc && state.moment === 'blessing' && !$('#lookToggle').dataset.open) {
+    $('#coverH').textContent = 'Last step'
+    $('#lookToggle').classList.remove('hidden'); $('#themes').classList.add('hidden')
+    $('#lookToggle').onclick = () => { $('#lookToggle').dataset.open = '1'; $('#lookToggle').classList.add('hidden'); $('#themes').classList.remove('hidden'); $('#coverH').textContent = 'Make the cover'; renderThemes() }
+  }
   const name = firstName($('#step1 [name=recipientName]').value)
   $('#coverSub').textContent = state.moment === 'blessing'
     ? `We've picked a gentle look and a quiet song for ${name || 'them'}. You can keep it just as it is, or change it.`
@@ -613,14 +629,24 @@ $('#step3').addEventListener('submit', async (e) => {
       ...(state.moment === 'blessing' ? { design: { ...(state.design || PRESETS.quietnote), verse: state.verse, gift: state.gift } } : {}), deadlineAt: f3.get('deadlineAt') ? new Date(f3.get('deadlineAt')).toISOString() : null, hostEmail: f3.get('hostEmail') || null, googleCredential,
     } })
     const first = firstName(f1.get('recipientName')), host = firstName(f1.get('hostName'))
-    if (res.checkEmail) { remember({ id: res.id, email: res.email, first, at: Date.now() }); showCheckEmail(res, first); return }
+    if (res.checkEmail) remember({ id: res.id, email: res.email, first, at: Date.now() })
+    // an older server sends no invite link with checkEmail: fall back to the email screen
+    if (res.checkEmail && !res.links?.invite) { showCheckEmail(res, first); return }
     const invite = res.links.invite
+    // sharing starts now; the private card link waits in their email, and the card says so plainly
+    $('.host-card').classList.toggle('hidden', !!res.checkEmail)
+    $('#emailNotice').classList.toggle('hidden', !res.checkEmail)
+    if (res.checkEmail) {
+      $('#emailNoticeTo').textContent = res.email
+      $('#emailNoticeBtn').onclick = () => { $('#done').classList.add('hidden'); showCheckEmail(res, first) }
+    }
     $('#doneTitle').textContent = `${first}'s card is ready.`
     showDlcBack(first)
     $('#doneSub').textContent = state.moment === 'blessing'
       ? `Now send it to the people who are praying for ${first}. Only people with this link can add to it, and ${first} sees it when you send it.`
       : `Now send it to everyone who loves ${first}. Each person adds a few seconds.`
     $('#firstName3').textContent = first
+    if (state.moment === 'blessing') $('#qrNote').textContent = 'For the church bulletin or a screen at church. People point their phone camera here.'
     const blessing = state.moment === 'blessing'
     $('#msg').value = blessing
       ? `I'm gathering blessings and prayers for ${first}, and I'd love yours. Tap the link and record ${secs} seconds. If you're not sure what to say, there are blessings there you can read.`
@@ -640,10 +666,12 @@ $('#step3').addEventListener('submit', async (e) => {
       const box = $('#qrBox'); box.classList.toggle('hidden')
       if (!$('#qr').hasChildNodes() && window.QRCode) new QRCode($('#qr'), { text: invite, width: 220, height: 220, colorDark: '#1A1410', colorLight: '#ffffff' })
     }
+    if (res.links.host) {
     $('#hostLink').href = res.links.host
     $('#hostText').href = `sms:?&body=${encodeURIComponent(`My churpie card for ${first} (keep private): ${res.links.host}`)}`
     $('#copyHost').onclick = async () => { await navigator.clipboard.writeText(res.links.host); toast('Card link copied. Keep it somewhere safe.') }
     rememberBoard({ url: res.links.host, name: f1.get('recipientName'), n: 0, max: null, status: 'open', moment: state.moment })
+    }
     ;[1, 2, 3].forEach((i) => $(`#step${i}`).classList.add('hidden'))
     $('#live').classList.add('hidden')
     $('#done').classList.remove('hidden'); $('#stepLabel').textContent = 'Done'
@@ -653,6 +681,8 @@ $('#step3').addEventListener('submit', async (e) => {
     toast(err.message); btn.disabled = false; btn.textContent = 'Make the card'
   }
 })
+
+if (fromDlc && forName && hostParam && picked) setTimeout(() => $('#step1').requestSubmit(), 0)
 
 // a card made on this device that's still waiting for its email: pick up where they left off
 try {

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A blessing video from family and friends · churpie.</title>
+<meta name="description" content="Gather a short prayer or blessing from each of their family and friends, recorded or written, and send them one gentle video they can keep. No app and no sign-in for the people you invite.">
+<link rel="canonical" href="https://churpie.me/blessing">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="churpie">
+<meta property="og:title" content="Gather blessings for someone you love · churpie.">
+<meta property="og:description" content="Gather a short prayer or blessing from each of their family and friends, recorded or written, and send them one gentle video they can keep. No app and no sign-in for the people you invite.">
+<meta property="og:image" content="https://churpie.me/og/quietnote.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://churpie.me/blessing">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#F6F1E7">
+<link rel="icon" href="/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=DM+Sans:opsz,wght@9..40,500;9..40,600;9..40,700&family=DM+Serif+Display:ital@0;1&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/occasion.css">
+<style>
+  /* the Blessing look on an occasion page: the hymnal serif, ivory and antique gold (body.bless in app.css) */
+  .bless .occ h1, .bless .occ h2 { font-family: 'Crimson Text', Georgia, serif; font-weight: 400; }
+  .bless .occ .lede { font-weight: 400; font-size: 19px; line-height: 1.45; color: var(--ink); }
+  .bless .occ .prompts li { font-family: 'Crimson Text', Georgia, serif; font-style: italic; font-size: 19px; background: #FFFDF8; box-shadow: inset 0 0 0 1px var(--paper-dark); }
+  .bless .occ .prompts small { display: block; margin-top: 4px; font-style: normal; font-weight: 600; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #6E5219; }
+  .bless-card { background: #F6F1E7; border-radius: 6px; padding: 26px 24px 22px; text-align: center; box-shadow: inset 0 0 0 2px rgba(140,106,36,0.55), inset 0 0 0 8px #F6F1E7, inset 0 0 0 9px rgba(140,106,36,0.35), 0 14px 34px rgba(46,42,36,0.12); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .bless-card .k { font-family: 'Crimson Text', Georgia, serif; font-style: italic; color: #6E5219; font-size: 19px; }
+  .bless-card .n { font-family: 'Crimson Text', Georgia, serif; font-size: 44px; line-height: 1; }
+  .bless-card .v { font-family: 'Crimson Text', Georgia, serif; font-style: italic; font-size: 17px; margin-top: 6px; }
+  .bless-card .r { font-family: 'Crimson Text', Georgia, serif; font-weight: 600; font-size: 12px; letter-spacing: 2.5px; text-transform: uppercase; color: #6E5219; }
+  .eyebrow { margin: 0; font-family: 'Crimson Text', Georgia, serif; font-weight: 600; font-size: 13px; letter-spacing: 3px; text-transform: uppercase; color: #6E5219; }
+  .dlc-words { background: #FFFDF8; border-radius: 16px; padding: 16px 18px; box-shadow: inset 0 0 0 1px var(--paper-dark); display: flex; flex-direction: column; gap: 8px; }
+  .dlc-words a { color: var(--ink); font-weight: 700; text-decoration: none; display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--paper-aged); min-height: 28px; }
+  .dlc-words a:hover { color: #6E5219; }
+  /* only for visitors who came from Digital Lutheran Church: a line in DLC's own plum */
+  .dlc-welcome { display: none; margin: 0; font-size: 15px; color: #5B2A54; }
+  .from-dlc .dlc-welcome { display: block; }
+  .dlc-welcome a { color: #5B2A54; font-weight: 700; }
+</style>
+</head>
+<body class="bless">
+<header class="tnav" data-right="start"></header>
+<script type="module" src="/brand.js"></script>
+<script>if (new URLSearchParams(location.search).get('from') === 'dlc') document.body.classList.add('from-dlc')</script>
+<main class="wrap stack occ" style="gap: 22px; padding-top: 20px">
+  <section class="stack" style="gap: 12px">
+    <p class="dlc-welcome">With Digital Lutheran Church &middot; <a href="https://www.digitallutheranchurch.com/pray/for/">Back to prayers</a></p>
+    <p class="eyebrow">Churpie Blessings</p>
+    <h1 style="margin-top: 0">Gather blessings for someone you love.</h1>
+    <p class="lede">When someone is sick, grieving, or facing something hard, the people who love them can each add a short prayer or blessing, recorded or written, from wherever they are. Churpie gathers them into one gentle video, with quiet music, that they can watch again whenever they need it.</p>
+    <div class="bless-card" role="img" aria-label="A sample Blessing card: a dove with an olive sprig, A blessing for Margaret, and a verse from Numbers 6:24.">
+      <div style="width: 170px"><svg viewBox="10 30 300 115" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;width:100%"><g stroke="#8C6A24" stroke-width="3.0"><path d="M150 80C128 54 80 38 22 50Q23.8 60.2 34.0 62.0Q39.3 71.4 50.0 70.0Q56.6 79.5 68.0 78.0Q75.8 87.6 88.0 86.0Q96.3 94.7 108.0 92.0Q116.8 99.9 128.0 96.0Q137.4 103.0 148.0 98.0"/><path d="M170.0 80.0C192.0 54.0 240.0 38.0 298.0 50.0Q296.2 60.2 286.0 62.0Q280.7 71.4 270.0 70.0Q263.4 79.5 252.0 78.0Q244.2 87.6 232.0 86.0Q223.7 94.7 212.0 92.0Q203.2 99.9 192.0 96.0Q182.6 103.0 172.0 98.0"/><path d="M153 113L140 134Q145.3 139.8 153.0 138.0Q160.0 142.0 167.0 138.0Q174.7 139.8 180.0 134.0L167 113"/><path d="M149 80C146 96 150 110 160 116C170 110 174 96 171 80"/><path d="M149 70a11 11 0 1 0 22 0a11 11 0 1 0 -22 0"/></g><g stroke="#8C6A24" stroke-width="2.0"><path d="M48 52C74 50 96 56 114 66"/><path d="M272.0 52.0C246.0 50.0 224.0 56.0 206.0 66.0"/><path d="M34 62L50 58"/><path d="M286.0 62.0L270.0 58.0"/><path d="M50 70L68 64"/><path d="M270.0 70.0L252.0 64.0"/><path d="M68 78L86 72"/><path d="M252.0 78.0L234.0 72.0"/><path d="M157 116L153 136"/><path d="M163 116L167 136"/></g><path d="M150 67L141 71L150.5 73.5Z" fill="#8C6A24" stroke="#8C6A24" stroke-width="1.2" stroke-linejoin="round"/><circle cx="155" cy="67" r="1.6" fill="#8C6A24"/><g stroke="#6E8559" stroke-width="2.2"><path d="M142 71C134 68 124 67 112 69"/><path d="M134 69c-2-6-6-8-11-7c2 5 6 7 11 7z"/><path d="M127 68c-3 5-7 7-12 6c2-4 7-6 12-6z"/><path d="M119 68c-2-5-6-7-10-6c2 4 6 6 10 6z"/></g></svg></div>
+      <span class="k">A blessing for</span><span class="n">Margaret</span>
+      <span class="v">The LORD bless you, and keep you.</span><span class="r">Numbers 6:24</span>
+    </div>
+    <a class="btn primary" href="/new?moment=blessing">Start a blessing video</a>
+    <p class="cta-sub"><span>No app</span>·<span>No sign-in to join</span>·<span>Record or write</span></p>
+  </section>
+  <section class="stack" style="gap: 10px"><h2>How it works</h2><ol class="steps"><li><strong>Start with their name</strong><span>Pick what they&rsquo;re going through, and we put a fitting verse on the front.</span></li><li><strong>Send one link</strong><span>To family, friends, a prayer group. Each person records or writes a short blessing, about a minute.</span></li><li><strong>Send it when it&rsquo;s ready</strong><span>See every message first, hide anything you&rsquo;d rather leave out, then send them the video.</span></li></ol></section>
+  <section class="stack" style="gap: 10px"><h2>A verse for what they&rsquo;re going through</h2><ul class="prompts">
+    <li>I pray that you may prosper in all things and be healthy, even as your soul prospers.<small>Someone who is sick &middot; 3 John 2</small></li>
+    <li>Blessed are those who mourn, for they shall be comforted.<small>Someone who is grieving &middot; Matthew 5:4</small></li>
+    <li>Don&rsquo;t you be afraid, for I am with you.<small>Facing surgery or something frightening &middot; God&rsquo;s promise, Isaiah 41:10</small></li>
+  </ul><p class="muted">From the World English Bible, the translation Digital Lutheran Church uses. Friends see a few short blessings they can read aloud if they don&rsquo;t know what to say, and their own words are always welcome.</p></section>
+  <section class="stack" style="gap: 10px"><h2>Words for prayer</h2>
+    <div class="dlc-words">
+      <p style="margin: 0; color: var(--ink-faded)">Not sure what to pray, before or after you record? Digital Lutheran Church has short prayers, about two minutes each.</p>
+      <a href="https://www.digitallutheranchurch.com/pray/for/someone-who-is-sick/">A prayer for someone who is sick <span aria-hidden="true">&rarr;</span></a>
+      <a href="https://www.digitallutheranchurch.com/pray/for/grief/">A prayer when you&rsquo;re grieving <span aria-hidden="true">&rarr;</span></a>
+      <a href="https://www.digitallutheranchurch.com/pray/for/">A moment of peace: prayers for what you&rsquo;re carrying <span aria-hidden="true">&rarr;</span></a>
+    </div>
+  </section>
+  <section class="stack" style="gap: 8px"><h2>Questions people ask</h2>
+    <details class="qa"><summary>Who can see it?</summary><p>Only people with the link can add to it. The person sees it when you send it, and you see every message first.</p></details>
+    <details class="qa"><summary>Can someone write instead of recording?</summary><p>Yes. A written blessing shows up in the video as a page with their name on it.</p></details>
+    <details class="qa"><summary>Can they watch it in the hospital?</summary><p>Yes. It plays on any phone, tablet or laptop, and they can pause, skip, and come back to it any time.</p></details>
+    <details class="qa"><summary>Do I need to belong to a church?</summary><p>No. It works for any family, any church, or none. Use whatever words fit; the verses are there for anyone who wants them.</p></details>
+    <details class="qa"><summary>Should I ask first?</summary><p>If the card mentions someone&rsquo;s health, it&rsquo;s kind to check with them, or their family, before you start.</p></details>
+    <details class="qa"><summary>How long can they keep it?</summary><p>The video is theirs to save and keep. We delete our copy, and every message, 14 days after the video is made.</p></details>
+  </section>
+  <a class="btn primary" href="/new?moment=blessing">Start a blessing video</a>
+  <nav class="more stack" aria-label="More occasions" style="gap: 6px"><h2>More ways to use it</h2><a href="/get-well">Get well</a><a href="/memorial">In memory</a><a href="/birthday">Birthdays</a><a href="/">How churpie works</a></nav>
+</main>
+<footer class="occ-foot"><a class="logo" href="/">churpie<b>.</b></a><span class="occ-tag">You are held in prayer.</span><span>Made by <a href="https://sherwooddigital.org" rel="noopener">Sherwood Digital</a> in Flagstaff, Arizona, who also built <a href="https://www.digitallutheranchurch.com" rel="noopener">Digital Lutheran Church</a>.</span><a href="/privacy">Privacy</a><a href="/terms">Terms</a></footer>
+<script>if (document.body.classList.contains('from-dlc')) document.querySelectorAll('a[href^="/new?moment=blessing"]').forEach((a) => { a.setAttribute('href', a.getAttribute('href') + '&from=dlc') })</script>
+</body>
+</html>

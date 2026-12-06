@@ -375,7 +375,9 @@ async function tellContributors(env) {
   return { told }
 }
 
-// A card made with email on stays closed to messages until the host opens the board link from their email.
+// Whether the host has opened the board link from their email yet. Messages can come in before they do (the invite link
+// is handed over straight away, Dec 2026, so nobody waits on an inbox); the board, and so making and sending the reel,
+// still only opens from that email.
 async function needsVerify(db, cardId) {
   const row = await db.prepare(`SELECT
       EXISTS(SELECT 1 FROM events WHERE card_id = ?1 AND type = 'needs_verify') AS needs,
@@ -388,8 +390,8 @@ function sendBoardEmail(env, { to, recipientName, hostName, hostToken }) {
   const first = firstName(recipientName)
   return sendEmail(env, {
     to,
-    subject: `Your card for ${first}: open it to get your invite link`,
-    lines: [`Hi ${hostName.split(' ')[0]},`, `Your card for ${first} is ready to go. Open it to get the invite link, then send it to everyone who loves ${first}.`],
+    subject: `Your private link to ${first}'s card`,
+    lines: [`Hi ${hostName.split(' ')[0]},`, `Your card for ${first} is ready. People can already add to it from the invite link you shared. Open your card here to see who's in, hide anything you'd rather leave out, and send the finished video when you're ready.`],
     button: { label: 'Open my card', url: `${env.APP_URL}/h/${hostToken}` },
     after: ['Keep this email. Your card page is private to you, and this link is how you get back to it from any phone or computer.'],
   })
@@ -599,7 +601,8 @@ app.post('/api/cards', async (c) => {
     await logEvent(c.env.DB, id, 'needs_verify')
     const sent = await sendBoardEmail(c.env, { to: hostEmail, recipientName, hostName, hostToken })
     if (!sent.ok) return bad(c, "We couldn't send the email. Check the address and try once more.", 502)
-    return c.json({ id, checkEmail: true, email: hostEmail })
+    // the invite link isn't the secret part, so they can start sharing now; the private board link only goes by email
+    return c.json({ id, checkEmail: true, email: hostEmail, links: { invite: `${base}/c/${id}` } })
   }
   return c.json({
     id,
@@ -638,7 +641,7 @@ app.get('/api/cards/:id/public', async (c) => {
   const { results: inRows } = await c.env.DB.prepare(`SELECT contributor_name FROM clips WHERE card_id = ? AND status = 'ready' ORDER BY created_at DESC LIMIT 5`).bind(card.id).all()
   const names = inRows.map((r) => String(r.contributor_name || '').trim().slice(0, 24)).filter(Boolean)
   // full is checked up front, so nobody records a message that can't go in
-  return c.json({ ...publicCard(card, count), names, full: count >= Number(c.env.MAX_CLIPS_PER_CARD || 50), notYet: await needsVerify(c.env.DB, card.id), canNotify: emailOn(c.env) })
+  return c.json({ ...publicCard(card, count), names, full: count >= Number(c.env.MAX_CLIPS_PER_CARD || 50), notYet: false, canNotify: emailOn(c.env) })
 })
 
 app.get('/api/cards/:id/intro', async (c) => {
@@ -654,7 +657,6 @@ app.post('/api/cards/:id/clips', async (c) => {
   if (card.status !== 'open') return bad(c, card.status === 'ready' || card.status === 'sent' || card.status === 'expired' ? `${card.host_name} already made the reel, so this card is closed.` : `${card.host_name} closed messages to make the reel.`, 409)
 
   if (pastDeadline(card)) return bad(c, `The last day to add a message for ${card.recipient_name} has passed.`, 409)
-  if (await needsVerify(c.env.DB, card.id)) return bad(c, `${card.host_name} hasn't opened this card yet. Try again a little later.`, 409)
 
   const b = await c.req.json().catch(() => ({}))
   if (!(await isPerson(c, b.turnstile))) return bad(c, NOT_A_PERSON, 403)

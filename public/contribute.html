@@ -144,6 +144,7 @@
   <span id="hostLine" hidden></span><span id="title" hidden></span>
   <p class="rulebox hidden" id="behalfNote" style="margin: 0"><b>Adding a video someone sent you.</b> Tap Upload a video and pick it from your phone, then add their name. It goes in the reel as theirs.</p>
 
+  <div class="hidden" id="glimpse" style="background:#F6F1E7; border-radius: 14px; box-shadow: inset 0 0 0 2px rgba(140,106,36,0.45); padding: 16px 18px 14px; text-align: center"></div>
   <!-- the brief -->
   <div class="note" id="note">
     <div class="from"><span class="av" id="av"></span><span class="who" id="who"></span></div>
@@ -260,6 +261,7 @@
       <button class="btn" type="submit">Email me when it's opened</button>
     </form>
     <button class="btn primary" id="shareOn"></button>
+    <a class="hidden" id="startOne" href="/new?moment=blessing" style="display:block; text-decoration:none; color:inherit; background: var(--amber-pale); border-radius: 14px; padding: 14px; font-size: 15px; line-height: 1.45"></a>
     <div class="later stack" style="gap: 10px">
       <div><h3>Want to redo it later?</h3><p class="muted" style="margin-top: 4px" id="laterText"></p></div>
       <div class="row"><a class="btn" id="editText" href="#">Text me</a><button class="btn" id="editLinkBtn" type="button">Copy link</button></div>
@@ -326,6 +328,12 @@ if (card.deadlineAt && !card.deadlinePassed && !editToken) {
   }
 }
 if (myBoard?.host) $$('input[name="name"]').forEach((i) => { if (!i.value) i.value = myBoard.host })
+// someone who has added to a card on this phone before doesn't type their name and town again (kept on this phone only)
+let me = null; try { me = JSON.parse(localStorage.getItem('churpie:me') || 'null') } catch {}
+if (me && !new URLSearchParams(location.search).has('behalf')) {
+  $$('input[name="name"]').forEach((i) => { if (!i.value && me.name) i.value = me.name })
+  $$('input[name="location"]').forEach((i) => { if (!i.value && me.location) i.value = me.location })
+}
 // opened over the board (a sheet) or on its own: either way the host always has a way back
 const embedded = window.self !== window.top
 // the host adding a video someone sent them: same page, but every "you" becomes "they"
@@ -365,7 +373,10 @@ if (card.moment === 'blessing') document.body.classList.add('bless') // the quie
 // a blessing card offers words to read aloud (src/catalog.js, moment 'blessing'). Tapping one puts it in the
 // prompt shown while recording; tapping it again goes back to the host's question.
 if (card.moment === 'blessing') {
-  Promise.all([api('/api/catalog'), import('/cover.js')]).then(([{ moments }, { VERSES, verseCredit }]) => {
+  Promise.all([api('/api/catalog'), import('/cover.js')]).then(([{ moments }, { VERSES, verseCredit, doveSvg }]) => {
+    const V = VERSES[card.verse] || VERSES.blessing
+    $('#glimpse').innerHTML = `<div style="width:150px;margin:0 auto">${doveSvg()}</div><div style="font-family:'Crimson Text',Georgia,serif;font-style:italic;color:#8C6A24;font-size:18px;margin-top:4px">A blessing for</div><div style="font-family:'Crimson Text',Georgia,serif;font-size:34px;line-height:1.05;color:#2E2A24">${escapeHtml(first)}</div><div style="font-family:'Crimson Text',Georgia,serif;font-style:italic;font-size:16px;color:#2E2A24;margin-top:6px">${escapeHtml(V.lines.join(' '))}</div><div style="font-family:'Crimson Text',Georgia,serif;font-weight:600;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#6E5219;margin-top:3px">${escapeHtml(verseCredit(V))}</div>`
+    $('#glimpse').classList.remove('hidden')
     const words = [...(moments.find((m) => m.id === 'blessing')?.words || [])]
     // the verse the host put on the front comes first, so the card and the invitation agree
     const chosen = card.verse && card.verse !== 'blessing' ? VERSES[card.verse] : null
@@ -550,12 +561,24 @@ $('#writeForm').addEventListener('submit', async (e) => {
 })
 
 function finish(reg, name) {
+  if (!behalf) {
+    try {
+      const fd = [$('#checkForm'), $('#writeForm')].map((f) => new FormData(f)).find((d) => d.get('name') === name)
+      localStorage.setItem('churpie:me', JSON.stringify({ name, location: String(fd?.get('location') || '').slice(0, 40) }))
+    } catch {}
+  }
   if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null }
   $('#howto')?.classList.add('hidden') // the recording tips are done their job
   step(3)
   $('#doneTitle').textContent = `Thank you, ${firstName(name)}.`
   $('#youAre').textContent = `#${(card.clipCount || 0) + 1}`
   $('#doneYou').textContent = `${first} will see it in the reel.`
+  // the prayer goes on: anyone who just blessed someone can start one for a person on their own heart, name already in
+  if (card.moment === 'blessing' && !behalf) {
+    const a = $('#startOne'); a.href = `/new?moment=blessing&host=${encodeURIComponent(name || '')}`
+    a.innerHTML = `<b>Is someone on your heart too?</b><br>Start a blessing for them. Your name is already in. \u2192`
+    a.classList.remove('hidden')
+  }
   $('#doneGather').innerHTML = `${escapeHtml(hostFirst)} gathers everyone else<small>${card.clipCount ? `${card.clipCount} ${card.clipCount === 1 ? 'person has' : 'people have'} added theirs so far` : 'you went first'}</small>`
   $('#doneOpen').innerHTML = `${escapeHtml(first)} ${verb(first, 'opens', 'open')} the reel<small>${escapeHtml(hostFirst)} sends it when it's ready</small>`
   $('#shareOn').textContent = `Invite someone else who loves ${first}`
