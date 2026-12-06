@@ -67,6 +67,8 @@ function publicCard(card, clipCount) {
     hostName: card.host_name,
     moment: card.moment,
     vibe: card.vibe,
+    // a Blessing card's verse (public/cover.js VERSES), so the contributor page can offer it first
+    verse: card.moment === 'blessing' ? (parseDesign(card.cover_design)?.verse || 'blessing') : undefined,
     prompt: card.prompt,
     tone: card.tone,
     rules: card.rules ? JSON.parse(card.rules) : [],

@@ -15,7 +15,7 @@
 <meta name="theme-color" content="#F5F0E8">
 <link rel="icon" href="/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,500;9..40,600;9..40,700&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=DM+Sans:opsz,wght@9..40,500;9..40,600;9..40,700&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css">
 <style>
   .postcard { background: #fff; border-radius: 10px; padding: 22px 22px 26px; box-shadow: 0 6px 0 var(--paper-aged), 0 12px 0 var(--paper-dark); position: relative; transform: rotate(-1.5deg); margin-top: 28px; }
@@ -129,9 +129,9 @@
     <div class="handle"></div>
     <div class="row">
       <a class="btn primary" id="saveBtn" download="churpie-reel.mp4"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>Keep it forever</a>
-      <button class="btn" style="width: 58px; padding: 0; flex-direction: column; gap: 2px; font-size: 9px; background: var(--cyan-pale)" id="shareBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8h16v-8"/><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/></svg>Share</button>
-      <button class="btn" style="width: 58px; padding: 0; flex-direction: column; gap: 2px; font-size: 9px; background: var(--pink-pale)" id="replyBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H7l-4 3V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z"/></svg>Reply</button>
-      <button class="btn" style="width: 58px; padding: 0; flex-direction: column; gap: 2px; font-size: 9px" id="peopleBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 19a6 6 0 0 1 12 0"/><path d="M14 19a4 4 0 0 1 7 0"/></svg>Everyone</button>
+      <button class="btn" style="width: 66px; padding: 0; flex-direction: column; gap: 2px; font-size: 13px; background: var(--cyan-pale)" id="shareBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8h16v-8"/><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/></svg>Share</button>
+      <button class="btn" style="width: 66px; padding: 0; flex-direction: column; gap: 2px; font-size: 13px; background: var(--pink-pale)" id="replyBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H7l-4 3V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z"/></svg>Reply</button>
+      <button class="btn" style="width: 66px; padding: 0; flex-direction: column; gap: 2px; font-size: 13px" id="peopleBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 19a6 6 0 0 1 12 0"/><path d="M14 19a4 4 0 0 1 7 0"/></svg>Everyone</button>
     </div>
     <button class="btn soft hidden" id="postCut" type="button" style="margin-top: 10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/></svg>Post a short version</button>
     <p class="ghost" style="text-align: center; margin-top: 10px" id="expiryLine"></p>
@@ -180,6 +180,7 @@ const MOMENT = { birthday: 'for your birthday', congrats: 'to say congratulation
 
 // a memorial reel is watched by the people who loved them, so it never speaks to the person as "you"
 const memorial = card.moment === 'memory'
+if (card.moment === 'blessing') document.body.classList.add('bless') // the quiet skin (public/app.css)
 $('#replyNote').textContent = `${firstName(card.hostName)} gets this and can pass it on to everyone.`
 // the envelope is the card's own cover (public/cover.js, the same one the reel opens with), held on its first beat
 // a design the host built themselves dresses the table and the signed page in its own paper and ink
@@ -290,8 +291,14 @@ function open() {
   openedOnce = true
   vid.muted = false
   vid.play().catch(() => {})
+  // once per phone, on a blessing: how to move between people, for anyone who has never watched a "story"
+  if (card.moment === 'blessing') {
+    let shown = false; try { shown = !!localStorage.getItem('churpie:tapHint') } catch {}
+    if (!shown) { try { localStorage.setItem('churpie:tapHint', '1') } catch {} setTimeout(() => toast('Tap the right side for the next blessing, the left side to go back.', 6000), 7500) }
+  }
 }
 $('#openBtn').onclick = () => open()
+if (card.moment === 'blessing') $('#openBtn').textContent = 'Open your blessings'
 $('#laterBtn').onclick = async () => { await share({ title: `${first}, people made you something`, text: 'Your churpie reel. Open it when you have a quiet moment.', url: location.href }); }
 
 function segmentAt(t) {
@@ -320,7 +327,11 @@ vid.addEventListener('timeupdate', () => {
 $('#pauseBtn').onclick = () => { if (vid.paused) { vid.play(); $('#pauseBtn').lastChild.textContent = 'Pause' } else { vid.pause(); $('#pauseBtn').lastChild.textContent = 'Play' } }
 $('#nextBtn').onclick = () => { if (manifest) vid.currentTime = manifest[Math.min(manifest.length - 1, idx + 1)].start + 0.05 }
 $('#backBtn').onclick = () => { if (manifest) vid.currentTime = manifest[Math.max(0, idx - 1)].start + 0.05 }
-$('#muteBtn').onclick = () => { vid.muted = !vid.muted; $('#muteBtn').lastChild.textContent = vid.muted ? 'Sound on' : 'Sound off' }
+// the sound button says what it is now (Sound: on / Sound: off), the way a light switch is labelled, and screen readers hear it as a toggle
+const soundLabel = () => { $('#muteBtn').lastChild.textContent = vid.muted ? 'Sound: off' : 'Sound: on'; $('#muteBtn').setAttribute('aria-pressed', String(!vid.muted)) }
+$('#muteBtn').onclick = () => { vid.muted = !vid.muted; soundLabel() }
+vid.addEventListener('volumechange', soundLabel)
+soundLabel()
 $('#loveBtn').onclick = () => { const m = manifest?.[idx]; if (peek) return toast('Admin preview: loves are off.'); if (m) api(`/api/watch/${token}/event`, { method: 'POST', body: { type: 'loved', clipId: m.clipId } }); toast(`Loved. ${firstName(card.hostName)} will see it and can tell ${m?.name || 'them'}.`) }
 // Keeping and posting go through the phone's share sheet with the video itself: that's the only way a video reaches
 // Photos on an iPhone (a plain download lands in Files), and Photos is where Instagram and TikTok look for it.
@@ -354,12 +365,15 @@ const fileBase = () => `churpie-${first.toLowerCase().replace(/[^a-z0-9]+/g, '-'
 viaShareSheet($('#saveBtn'), { url: () => $('#saveBtn').href, name: () => `${fileBase()}.mp4`, ready: 'Save or share it', onSaved: () => { if (!peek) api(`/api/watch/${token}/event`, { method: 'POST', body: { type: 'saved' } }) } })
 // the short cut for posting: the ~45 s version when the reel is long, or the reel itself when it's already short
 const cutUrl = data.reelShortUrl || (totalSec <= 60 ? data.reelUrl : null)
-if (cutUrl && !memorial) {
+if (cutUrl && !memorial && card.moment !== 'blessing') { // a blessing holds other people's prayers and faces: it isn't for a story
   $('#postCut').classList.remove('hidden')
   if (!data.reelShortUrl) $('#postCut').lastChild.textContent = 'Post it to your story'
   viaShareSheet($('#postCut'), { url: () => cutUrl, name: () => `${fileBase()}-short.mp4`, ready: 'Post it now', onSaved: () => { if (!peek) api(`/api/watch/${token}/event`, { method: 'POST', body: { type: 'posted' } }) } })
 }
-$('#shareBtn').onclick = () => share({ title: `${first}'s reel`, text: `${n} people made this for ${first}.`, url: location.href })
+$('#shareBtn').onclick = () => share(card.moment === 'blessing'
+  ? { title: `Blessings for ${first}`, text: `${n} ${n === 1 ? 'person is' : 'people are'} praying for ${first}.`, url: location.href }
+  : { title: `${first}'s reel`, text: `${n} people made this for ${first}.`, url: location.href })
+if (card.moment === 'blessing') { $('#shareBtn').lastChild.textContent = 'Send'; $('#replyBtn').lastChild.textContent = 'Thank you' }
 $('#peopleBtn').onclick = () => $('#people').classList.remove('hidden')
 $('#peopleClose').onclick = () => $('#people').classList.add('hidden')
 $('#peopleList').onclick = (e) => { const b = e.target.closest('[data-i]'); if (!b || !manifest) return; const m = manifest.find((x) => x.clipId === people[b.dataset.i].id); if (m) vid.currentTime = m.start + 0.05; $('#people').classList.add('hidden'); vid.play() }
@@ -474,6 +488,8 @@ vid.addEventListener('ended', () => {
     ? `That's everyone. ${n} ${n === 1 ? 'person is' : 'people are'} praying for you. Tap Keep it forever to save it.`
     : `That's everyone. ${n} ${n === 1 ? 'person' : 'people'} showed up for you. Tap Keep it forever to save it.`, 6000)
   // asked once, gently, the first time the reel finishes on this phone
+  // after a blessing, nobody is asked to film their face (they may be in a hospital bed): the thank-you note is offered, video stays optional inside it
+  if (card.moment === 'blessing') { if (!asked && !peek) { asked = true; try { localStorage.setItem(`churpie:reactAsked:${token}`, '1') } catch {} setTimeout(() => toast(`Want to send a thank-you? Tap Thank you below. A few words is plenty.`, 7000), 6500) } return }
   if (canReact && !reactionUrl && !asked) { asked = true; try { localStorage.setItem(`churpie:reactAsked:${token}`, '1') } catch {} setTimeout(askReact, 2500) }
 })
 </script>

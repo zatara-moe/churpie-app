@@ -17,7 +17,7 @@
 <link rel="icon" href="/favicon.svg">
 <link rel="manifest" href="/manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,500;9..40,600;9..40,700&family=DM+Serif+Display:ital@0;1&family=Caveat:wght@600;700&family=Courier+Prime:wght@400;700&family=Permanent+Marker&family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=DM+Sans:opsz,wght@9..40,500;9..40,600;9..40,700&family=DM+Serif+Display:ital@0;1&family=Caveat:wght@600;700&family=Courier+Prime:wght@400;700&family=Permanent+Marker&family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/preview.css">
 <style>
@@ -75,6 +75,14 @@
   #qr { display: flex; justify-content: center; padding: 12px; background: #fff; border-radius: 16px; }
   .occs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .occs .choice { display: flex; align-items: center; gap: 10px; min-height: 56px; }
+  /* Blessing verse picks: a label, then a little ivory card with the verse as it will look */
+  .verse-picks { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .verse-picks .choice { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+  .vp-label { font-weight: 700; font-size: 15px; }
+  .vp-card { display: flex; flex-direction: column; gap: 4px; background: #F6F1E7; border-radius: 6px; padding: 12px 14px; box-shadow: inset 0 0 0 1.5px rgba(140,106,36,0.45); text-align: center; }
+  .vp-verse { font-family: 'Crimson Text', Georgia, serif; font-style: italic; font-weight: 400; font-size: 17px; line-height: 1.35; color: #2E2A24; }
+  .vp-ref { font-family: 'Crimson Text', Georgia, serif; font-weight: 600; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #6E5219; }
+  .verse-picks .choice[aria-pressed="true"] { border-color: var(--pink); box-shadow: 0 0 0 2px var(--pink); }
   .occ-ic { width: 36px; height: 36px; border-radius: 10px; background: var(--paper); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .occs.folded { grid-template-columns: 1fr; } .occs.folded .choice:not([aria-pressed=true]) { display: none; }
   .when { display: flex; flex-wrap: wrap; gap: 8px; } .when .choice { min-height: 44px; padding: 8px 14px; width: auto; }
@@ -113,17 +121,25 @@
   <!-- step 2: the brief -->
   <form id="step2" class="stack card hidden" autocomplete="off">
     <h1 id="askH">What should everyone answer?</h1>
+    <div class="stack hidden" id="blessPick" style="gap: 8px">
+      <h3>What are they going through?</h3>
+      <p class="ghost" style="margin-top: -4px">This picks the verse on the front of the card, under their name.</p>
+      <div class="verse-picks" id="verses" role="group" aria-label="verse"></div>
+    </div>
     <p class="muted" id="askP">Everyone sees this question right before they record, and it opens the reel. One question turns 20 hellos into one story.</p>
     <label class="field">The question
       <textarea name="prompt" required maxlength="240"></textarea>
     </label>
     <div class="stack" style="gap: 6px"><span class="ghost">Or pick another:</span><div class="stack" style="gap: 6px" id="promptIdeas"></div></div>
+    <div class="stack" id="toneBox" style="gap: 12px">
     <h3>How should it feel?</h3>
     <p class="ghost" style="margin-top: -6px">Shown to everyone as a hint, next to the question.</p>
     <div class="choices" id="tones" role="group" aria-label="tone"></div>
+    </div>
     <details class="more">
       <summary>More options <span class="ghost" id="moreHint">house rules, longer messages</span></summary>
       <div class="stack" style="gap: 4px; margin-top: 10px">
+        <div class="stack hidden" id="giftBox" style="gap: 6px; margin-bottom: 8px"><span class="ghost">The first words they read, after the cover</span><div class="choices" id="gifts" role="group" aria-label="first words"></div></div>
         <div class="stack" id="rules" style="gap: 4px"></div>
         <label class="check"><input type="checkbox" name="thirty"> Let people record 30 seconds instead of 15</label>
       </div>
@@ -173,6 +189,7 @@
     <h1>Check your email.</h1>
     <p class="muted">We sent your card for <span id="checkFirst"></span> to <b id="checkTo"></b>. Open it to get your invite link.</p>
     <p class="muted">It can take a minute. If it's not in your inbox, look in Spam or Promotions.</p>
+    <a class="hidden dlc-back" href="#" style="display:block; text-align:left; text-decoration:none; color:inherit; background: var(--amber-pale, #F3EBD8); border-radius: 14px; padding: 12px 14px; font-size: 15px; line-height: 1.45"></a>
     <div class="row" style="width: 100%" id="mailApps"></div>
     <div id="bounced" class="hidden" style="width: 100%; text-align: left; background: #FDE7EF; border-radius: 14px; padding: 14px 16px">
       <b>That address didn't take it.</b>
@@ -197,6 +214,7 @@
       <h1 id="doneTitle"></h1>
       <p class="muted" id="doneSub"></p>
     </div>
+    <a class="hidden dlc-back" href="#" style="display:block; text-align:left; text-decoration:none; color:inherit; background: var(--amber-pale, #F3EBD8); border-radius: 14px; padding: 12px 14px; font-size: 15px; line-height: 1.45"></a>
 
     <div class="phone-msg">
       <div class="label">What they'll get</div>
@@ -233,7 +251,7 @@
 import { api, $, $$, toast, share, escapeHtml, firstName, verb, rememberBoard, botCheck, googleButton } from '/app.js'
 import { cardPreview } from '/people.js'
 import { mountDesigner } from '/designer.js'
-import { HOLIDAY_BIRTHDAY, PRESETS } from '/cover.js'
+import { HOLIDAY_BIRTHDAY, PRESETS, VERSES, GIFT_LINES, verseCredit } from '/cover.js'
 import { icon } from '/brand.js'
 
 const state = { moment: 'birthday', tone: null, vibe: 'postcard', song: null, headline: '', design: null, holiday: false }
@@ -294,6 +312,7 @@ if (google && emailOn) {
 }
 // the typed-email path: shown when Google isn't there, or when they ask for it
 function showEmail(on) {
+  if (state.moment === 'blessing') on = true // on a Blessing card the email box sits beside Google as an equal choice, never behind a link
   $('#emailBox').classList.toggle('hidden', !on); $('#emailNote').classList.toggle('hidden', !on)
   $('#useEmail').classList.toggle('hidden', on)
   emailInput.required = on && !googleCredential
@@ -322,6 +341,7 @@ function current() {
     theme: state.vibe, moment: state.moment,
     first: firstName($('#step1 [name=recipientName]').value), host: firstName($('#step1 [name=hostName]').value),
     prompt: $('#step2 [name=prompt]').value,
+    verse: state.verse,
   }
 }
 function paint() { $('#pv').innerHTML = cardPreview(current()) }
@@ -388,9 +408,18 @@ fitTones()
 function reelWord() { return state.moment === 'blessing' ? 'video' : 'reel' }
 function fitCopy() {
   const b = state.moment === 'blessing'
+  document.body.classList.toggle('bless', b) // the quiet skin (public/app.css)
   $('#askH').textContent = b ? 'What should everyone be invited to say?' : 'What should everyone answer?'
   $('#askP').textContent = b ? 'Everyone sees this right before they record. There are blessings they can read aloud too, so nobody is stuck for words.' : 'Everyone sees this question right before they record, and it opens the reel. One question turns 20 hellos into one story.'
-  $('#moreHint').textContent = b ? 'longer messages' : 'house rules, longer messages'
+  $('#moreHint').textContent = b ? 'first words, longer messages' : 'house rules, longer messages'
+  $('#blessPick').classList.toggle('hidden', !b)
+  $('#giftBox').classList.toggle('hidden', !b)
+  $('#toneBox').classList.toggle('hidden', b) // a blessing is always gentle: one less thing to decide
+  // a blessing gets 30 seconds unless the host changes it: a verse and a line of your own don't fit in 15
+  const thirty = $('#step2 [name=thirty]')
+  if (thirty && !thirty.dataset.touched) thirty.checked = b
+  if (thirty && !thirty.dataset.wired) { thirty.dataset.wired = '1'; thirty.addEventListener('change', () => { thirty.dataset.touched = '1' }) }
+  if (b && $('#emailBox')) showEmail(true)
   if (!$('#emailNote').dataset.warned) $('#emailNote').textContent = `We'll email you a link to open your card, and the finished ${reelWord()} later. No newsletter.`
   if (!$('#step3 [name=deadlineAt]')?.value) $('#whenNote').textContent = `You can close it yourself any time by making the ${reelWord()}.`
 }
@@ -437,6 +466,13 @@ function renderIdeas() {
   $('#promptIdeas').innerHTML = all.map((q) => ask({ prompt: q }, name)).filter((q) => q !== ta.value).map((q) => `<button type="button" class="idea" data-p="${escapeHtml(q)}">${escapeHtml(q)}</button>`).join('')
 }
 $('#tones').addEventListener('click', renderIdeas)
+// a Blessing card: the verse on the front and the first words, both from short, checked lists (public/cover.js)
+state.verse = state.verse || 'blessing'; state.gift = state.gift || 'gathered'
+choiceButtons($('#verses'), Object.entries(VERSES).map(([id, v]) => ({ id, ...v })), 'verse', (v) => `<span class="vp-label">${escapeHtml(v.label)}</span><span class="vp-card"><span class="vp-verse">${escapeHtml(v.lines.join(' '))}</span><span class="vp-ref">${escapeHtml(verseCredit(v))}</span></span>`)
+choiceButtons($('#gifts'), Object.entries(GIFT_LINES).map(([id, text]) => ({ id, text })), 'gift', (g) => escapeHtml(g.text))
+// keep the cover preview on the next step in step with the picks
+const carryPicks = () => { if (state.design) state.design = { ...state.design, verse: state.verse, gift: state.gift } }
+$('#verses').addEventListener('click', carryPicks); $('#gifts').addEventListener('click', carryPicks)
 $('#promptIdeas').addEventListener('click', (e) => {
   const b = e.target.closest('[data-p]'); if (!b) return
   const ta = $('#step2 textarea'), was = ta.value
@@ -478,7 +514,17 @@ function mailButtons(email) {
   const pick = /gmail|googlemail/.test(d) ? ['gmail'] : /icloud|me\.com|mac\.com/.test(d) ? ['apple'] : /outlook|hotmail|live\.|msn/.test(d) ? ['outlook'] : /yahoo|ymail|sbcglobal|att\.net/.test(d) ? ['yahoo'] : /aol/.test(d) ? ['aol'] : apple ? ['apple', 'gmail'] : ['gmail', 'outlook']
   $('#mailApps').innerHTML = pick.map((k) => `<a class="btn outline" href="${APPS[k][1]}"${APPS[k][1].startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${APPS[k][0]}</a>`).join('')
 }
+// Back to Digital Lutheran Church once the card is made: the prayer that fits the verse they chose, so the praying
+// carries on past the video. Only for cards started there, and only to pages checked live on 2026-12-06.
+const DLC = 'https://www.digitallutheranchurch.com'
+const DLC_PRAYER = { healing: ['/pray/for/someone-who-is-sick/', 'A prayer for someone who is sick'], comfort: ['/pray/for/grief/', 'A prayer when you\u2019re grieving'] }
+function showDlcBack(first) {
+  if (!fromDlc || state.moment !== 'blessing') return
+  const [path, title] = DLC_PRAYER[state.verse] || ['/pray/for/', 'A moment of peace: short prayers for what you\u2019re carrying']
+  $$('.dlc-back').forEach((a) => { a.href = DLC + path; a.innerHTML = `<b>Keep praying for ${escapeHtml(first)}</b><br>${escapeHtml(title)}, on Digital Lutheran Church \u2192`; a.classList.remove('hidden') })
+}
 function showCheckEmail(res, first) {
+  showDlcBack(first)
   // the board link only travels by email; opening it confirms the address and opens the card
   ;[1, 2, 3].forEach((i) => $(`#step${i}`).classList.add('hidden'))
   $('#live').classList.add('hidden'); $('#stepLabel').textContent = 'Check your email'
@@ -562,13 +608,18 @@ $('#step3').addEventListener('submit', async (e) => {
     const res = await api('/api/cards', { method: 'POST', body: {
       recipientName: f1.get('recipientName'), hostName: f1.get('hostName'), moment: state.moment,
       prompt: f2.get('prompt'), tone: state.tone, rules: $$('#rules input:checked').map((x) => x.value),
-      turnstile: await botCheck(), clipSeconds: secs, vibe: state.vibe, design: state.design, song: state.song, headline: state.headline, from: fromDlc ? 'dlc' : undefined, deadlineAt: f3.get('deadlineAt') ? new Date(f3.get('deadlineAt')).toISOString() : null, hostEmail: f3.get('hostEmail') || null, googleCredential,
+      turnstile: await botCheck(), clipSeconds: secs, vibe: state.vibe, design: state.design, song: state.song, headline: state.headline, from: fromDlc ? 'dlc' : undefined,
+      // a Blessing card carries its verse and first words inside its design
+      ...(state.moment === 'blessing' ? { design: { ...(state.design || PRESETS.quietnote), verse: state.verse, gift: state.gift } } : {}), deadlineAt: f3.get('deadlineAt') ? new Date(f3.get('deadlineAt')).toISOString() : null, hostEmail: f3.get('hostEmail') || null, googleCredential,
     } })
     const first = firstName(f1.get('recipientName')), host = firstName(f1.get('hostName'))
     if (res.checkEmail) { remember({ id: res.id, email: res.email, first, at: Date.now() }); showCheckEmail(res, first); return }
     const invite = res.links.invite
     $('#doneTitle').textContent = `${first}'s card is ready.`
-    $('#doneSub').textContent = `Now send it to everyone who loves ${first}. Each person adds a few seconds.`
+    showDlcBack(first)
+    $('#doneSub').textContent = state.moment === 'blessing'
+      ? `Now send it to the people who are praying for ${first}. Only people with this link can add to it, and ${first} sees it when you send it.`
+      : `Now send it to everyone who loves ${first}. Each person adds a few seconds.`
     $('#firstName3').textContent = first
     const blessing = state.moment === 'blessing'
     $('#msg').value = blessing

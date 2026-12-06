@@ -16,7 +16,7 @@
 <link rel="icon" href="/favicon.svg">
 <link rel="manifest" href="/manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,500;9..40,600;9..40,700&family=DM+Serif+Display:ital@0;1&family=Caveat:wght@600;700&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=DM+Sans:opsz,wght@9..40,500;9..40,600;9..40,700&family=DM+Serif+Display:ital@0;1&family=Caveat:wght@600;700&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css">
 <style>
   @media (min-width: 960px) {
@@ -180,7 +180,7 @@
         <video id="cam" autoplay muted playsinline></video>
         <div class="placeholder" id="camPlaceholder">
           <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/></svg>
-          <span>Tap Record and your phone will ask to use the camera. Nothing leaves your phone until you send it.<br>Or upload a video you already have.</span>
+          <span>Tap Record and your phone will ask to use the camera and microphone. Tap <b>Allow</b>. Nothing leaves your phone until you send it.<br>Or upload a video you already have.</span>
         </div>
         <div class="tele hidden" id="tele"></div>
         <div class="count hidden" id="count"></div>
@@ -361,11 +361,15 @@ $('#howTo').textContent = card.moment === 'memory'
     : `Answer it to ${first}, like they're right in front of you. ${LIMIT} seconds.`
 $('#promptText').textContent = card.prompt
 $('#tele').textContent = `“${card.prompt}”`
+if (card.moment === 'blessing') document.body.classList.add('bless') // the quiet skin (public/app.css)
 // a blessing card offers words to read aloud (src/catalog.js, moment 'blessing'). Tapping one puts it in the
 // prompt shown while recording; tapping it again goes back to the host's question.
 if (card.moment === 'blessing') {
-  api('/api/catalog').then(({ moments }) => {
-    const words = moments.find((m) => m.id === 'blessing')?.words || []
+  Promise.all([api('/api/catalog'), import('/cover.js')]).then(([{ moments }, { VERSES, verseCredit }]) => {
+    const words = [...(moments.find((m) => m.id === 'blessing')?.words || [])]
+    // the verse the host put on the front comes first, so the card and the invitation agree
+    const chosen = card.verse && card.verse !== 'blessing' ? VERSES[card.verse] : null
+    if (chosen) words.unshift({ ref: verseCredit(chosen), text: chosen.lines.join(' ') })
     if (!words.length) return
     $('#wordsList').innerHTML = words.map((w, i) => `<button type="button" class="pass" data-i="${i}" aria-pressed="false">${escapeHtml(w.text)}<cite>${escapeHtml(w.ref)}</cite></button>`).join('')
     $('#words').classList.remove('hidden')
@@ -388,7 +392,7 @@ if (card.hasIntro) {
   $('#hearBtn').classList.remove('hidden'); $('#hearBtn').lastChild.textContent = `Hear ${hostFirst}`
   $('#hearBtn').onclick = () => { const v = $('#introVid'); v.src = `/api/cards/${cardId}/intro`; v.classList.toggle('hidden'); if (!v.classList.contains('hidden')) v.play() }
 }
-$('#footnote').textContent = card.clipCount && !card.names?.length ? `No sign-in needed. ${card.clipCount} ${card.clipCount === 1 ? 'person is' : 'people are'} already in.` : 'No sign-in needed.'
+if (card.moment === 'blessing') { $('#footnote').textContent = `No sign-in needed. Only people with this link can add to it, and ${first} sees it when ${hostFirst} sends it.` } else $('#footnote').textContent = card.clipCount && !card.names?.length ? `No sign-in needed. ${card.clipCount} ${card.clipCount === 1 ? 'person is' : 'people are'} already in.` : 'No sign-in needed.'
 // closed or full: never a dead end, and never "go ask someone". Offer a card of their own for the same person.
 if (card.notYet) {
   $('#howto').classList.add('hidden')

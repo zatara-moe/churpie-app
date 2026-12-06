@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { coverHtml, endHtml, coverSeconds, COVER_SECONDS, END_SECONDS, LOOK_SWATCH, designVars, BIRD_SVG } from './cover.js'
+import { coverHtml, endHtml, coverSeconds, COVER_SECONDS, END_SECONDS, LOOK_SWATCH, designVars, BIRD_SVG, GIFT_LINES } from './cover.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 
@@ -94,19 +94,25 @@ function cardHtml(theme, inner) {
 }
 export const CARDS = {
   title: (j) => j.blessing
-    ? `<div class="eye">a blessing for</div><div class="big">${e(j.first)}</div><div class="hand" style="margin-top:30px">These blessings were gathered for you.</div><div class="eye">from ${e(j.host)} and everyone praying for you</div>`
+    ? `<div class="eye">a blessing for</div><div class="big">${e(j.first)}</div><div class="hand" style="margin-top:30px">${e(GIFT_LINES[j.gift] || GIFT_LINES.gathered)}</div><div class="eye">from ${e(j.host)} and everyone praying for you</div>`
     : `<div class="eye">a card for</div><div class="big">${e(j.first)}</div><div class="eye" style="margin-top:30px">${e(j.host)} asked ${j.n} ${j.n === 1 ? 'person' : 'people'}</div><div class="hand">“${e(j.prompt)}”</div>`,
   text: (j) => `<div class="msg">“${e(j.text)}”</div><div class="sig">— ${e(j.name)}${j.location ? `, ${e(j.location)}` : ''}</div>`,
   end: (j) => j.memory
     ? `<div class="num">${j.n} ${j.n === 1 ? 'person' : 'people'}</div><div class="it">remembered ${e(j.first)}.</div><div class="hand" style="margin-top:34px;font-size:50px;opacity:0.8">with love, always.</div></div><div class="mark">churpie<b>.</b><span class="url">churpie.me</span>`
     : `<div class="num">${j.n} ${j.n === 1 ? 'person' : 'people'}</div><div class="it">showed up for you.</div><div class="hand" style="margin-top:34px;font-size:50px;color:#D4266A">so you know you're loved.</div></div><div class="mark">churpie<b>.</b><span class="url">churpie.me</span>`,
 }
-function stickerHtml(name, location) {
+// blessing: the name tag on each video matches the hymnal card (ivory label, the serif, a fine gold line) instead of
+// Churpie's white pill and teal location
+const HYMNAL_TAG_CSS = `
+    .s .n { background: #F6F1E7; color: #2E2A24; font-family: 'Crimson Text', Georgia, serif; font-weight: 600; font-size: 38px; padding: 6px 20px 8px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px rgba(140,106,36,0.6), 0 3px 10px rgba(0,0,0,0.18); }
+    .s .l { background: rgba(246,241,231,0.92); color: #6E5219; font-family: 'Crimson Text', Georgia, serif; font-style: italic; font-weight: 400; font-size: 24px; padding: 3px 14px 5px; border-radius: 4px; }`
+function stickerHtml(name, location, blessing = false) {
   return `<!doctype html><html><head>${FONTS}<style>
     * { margin: 0; } body { width: 720px; height: 1280px; background: transparent; font-family: 'DM Sans', sans-serif; }
     .s { position: absolute; left: 40px; top: 196px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
     .n { background: #fff; color: #1A1410; font-weight: 700; font-size: 40px; padding: 8px 20px; border-radius: 14px; box-shadow: 0 3px 10px rgba(0,0,0,0.18); }
     .l { background: #7ECDD5; color: #1A1410; font-weight: 700; font-size: 24px; padding: 5px 16px; border-radius: 999px; }
+    ${blessing ? HYMNAL_TAG_CSS : ''}
   </style></head><body><div class="s"><span class="n">${e(name)}</span>${location ? `<span class="l">${e(location)}</span>` : ''}</div></body></html>`
 }
 
@@ -131,6 +137,7 @@ const HYMNAL_NOTE_CSS = `
     .hy .tape, .hy .heart { display: none; }
     .hy-eye { position: absolute; left: 0; right: 0; bottom: 120px; text-align: center; color: #fff; font-family: 'Crimson Text', serif; font-style: italic; font-size: 34px; text-shadow: 0 2px 8px rgba(0,0,0,0.45); }
     .top.hy-top { font-family: 'Crimson Text', serif; font-style: italic; font-weight: 400; }`
+  + HYMNAL_TAG_CSS
 function noteHtml(inner, { bg, theme, blessing = false }) {
   return `<!doctype html><html><head><meta charset="utf-8">${FONTS}<style>
     * { box-sizing: border-box; margin: 0; }
@@ -202,9 +209,9 @@ export async function openPainter() {
   }
   return {
     cover: (data, dir, fps = 30) => film(coverHtml(data), dir, fps, coverSeconds(data.prompt)),
-    end: (data, dir, fps = 30) => film(endHtml(data), dir, fps, END_SECONDS),
+    end: (data, dir, fps = 30, seconds = END_SECONDS) => film(endHtml(data), dir, fps, seconds),
     card: (kind, data, theme, file) => paint(cardHtml(theme, CARDS[kind](data)), file, false),
-    sticker: (name, location, file) => paint(stickerHtml(name, location), file, true),
+    sticker: (name, location, file, blessing = false) => paint(stickerHtml(name, location, blessing), file, true),
     note: (kind, data, opts, file) => paint(noteHtml(NOTES[kind](data), opts), file, false),
     close: () => browser.close(),
   }
@@ -273,4 +280,4 @@ export async function renderOg(o) {
 }
 
 // for previews and tests: the HTML a still card or a note is painted from
-export { cardHtml, noteHtml }
+export { cardHtml, noteHtml, stickerHtml }

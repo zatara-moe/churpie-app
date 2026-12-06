@@ -14,6 +14,9 @@ export function coverSeconds(prompt) {
 }
 export const COVER_SECONDS = 6.2 // the shortest a cover with a question runs; kept for older callers
 export const END_SECONDS = 7.2 // faces fill in over ~3 s, then it holds ~4 s on the last line
+// a blessing's ending lists everyone by name, so it stays long enough to read them: a quarter second more for each
+// name past six, never more than 14 s
+export const endSecondsFor = (moment, names) => (moment === 'blessing' ? Math.min(14, END_SECONDS + Math.max(0, (Number(names) || 0) - 6) * 0.25) : END_SECONDS)
 
 export const HEADLINES = {
   birthday: 'Happy birthday,', holiday: 'Happy holidays,', newyear: 'Happy New Year,', baby: 'Welcome to the world,',
@@ -198,6 +201,8 @@ const DECOR = {
     + '</svg>', css: '.k-dove{position:absolute;left:50%;top:150px;width:350px;margin-left:-175px} .k-dove path{stroke-dasharray:420;stroke-dashoffset:420;animation:draw 1.8s cubic-bezier(.4,0,.2,1) .2s forwards} .k-dove circle{opacity:0;animation:rise .4s ease-out 1.6s forwards} @keyframes draw{to{stroke-dashoffset:0}}' },
   bird: { label: 'Churpie bird', html: () => `<span class="k-bird">${BIRD}</span>`, css: '.k-bird{position:absolute;right:34px;bottom:150px;transform:rotate(-6deg);animation:rise .6s ease-out 1.3s both;filter:drop-shadow(0 6px 8px rgba(26,20,16,.2))}' },
 }
+// the Blessing dove on its own, for small previews (the setup page draws it without the cover's animation)
+export const doveSvg = (A = '#8C6A24') => DECOR.dove.html({}, A).replace('class="k-dove"', 'class="pv-dove"')
 const FALLS = { auto: 'Suits the occasion', none: 'None', confetti: 'Confetti', snow: 'Snow', mix: 'Snow + confetti', hearts: 'Hearts', stars: 'Stars' }
 const TYPES = {
   classic: { label: 'Classic', name: "'DM Serif Display','Lora',serif", head: "'Caveat','TeX Gyre Chorus',cursive", headSize: 66 },
@@ -248,6 +253,9 @@ export function cleanDesign(x) {
     paper: pick(x.paper, PAPERS, 'cream'), edge: pick(x.edge, EDGES, 'none'),
     decor: [...new Set((Array.isArray(x.decor) ? x.decor : []).filter((k) => typeof k === 'string' && k in DECOR))].slice(0, 3),
     fall: pick(x.fall, FALLS, 'auto'), type: pick(x.type, TYPES, 'classic'), accent: pick(x.accent, ACCENTS, 'pink'),
+    // a Blessing card's verse and opening line ride along with its design, so no new column is needed
+    ...(typeof x.verse === 'string' && x.verse in VERSES ? { verse: x.verse } : {}),
+    ...(typeof x.gift === 'string' && x.gift in GIFT_LINES ? { gift: x.gift } : {}),
   }
 }
 // a design turned into the same shape as one of the LOOKS, so the cover and the end draw it the same way
@@ -335,6 +343,8 @@ export function coverHtml(d) {
   // no count yet (a preview before anyone has joined): say "everyone" instead of a number
   const n = d.n == null || d.n === '' || !(Number(d.n) > 0) ? null : Number(d.n)
   const blessing = d.moment === 'blessing'
+  const chosen = d.design ? cleanDesign(d.design) : null
+  const verse = VERSES[chosen?.verse] || VERSES.blessing, giftLine = GIFT_LINES[chosen?.gift] || GIFT_LINES.gathered
   // a blessing stays quiet: a short name ("Bo") is set large but never poster-sized
   const bigB = blessing ? Math.min(big, 170) : big
   // with a photo on a blessing, the photo is the one picture: the dove and the verse step aside so nothing crowds
@@ -385,10 +395,10 @@ export function coverHtml(d) {
       <div class="hl">${e(headline)}</div>
       ${d.photo ? `<div class="ph" style="background-image:url(${d.photo})"></div>` : ''}
       <div class="nm">${e(name)}</div>
-      ${blessing && !d.photo ? `<div class="vs">${e(BLESSING_LINE[0])}<br>${e(BLESSING_LINE[1])}<small>${e(BLESSING_LINE[2])}</small></div>` : ''}
+      ${blessing && !d.photo ? `<div class="vs">${verse.lines.map(e).join('<br>')}<small>${e(verseCredit(verse))}</small></div>` : ''}
       <div class="low">${blessing ? '' : `<div class="chip">${e(chip)}</div>`}${d.preview || !q ? '' : blessing
         // a blessing is a gift, so the person never sees the host's instruction, only who gathered it
-        ? `<div class="b2"><span class="q">These blessings were gathered for you.</span><span class="ask">from ${e(d.host || 'everyone')} and all who are praying for you</span></div>`
+        ? `<div class="b2"><span class="q">${e(giftLine)}</span><span class="ask">from ${e(d.host || 'everyone')} and all who are praying for you</span></div>`
         : `<div class="b2"><span class="ask">${e(d.host || 'We')} asked everyone</span><span class="q">“${e(q)}”</span></div>`}</div>
     </div>
     <div class="mark">churpie<b>.</b></div>
@@ -402,7 +412,27 @@ const BIRD = `<svg width="150" height="114" viewBox="0 0 132 100" aria-hidden="t
 const DOTS = ['#F4B9CF', '#B8E3E8', '#F7E27A', '#D9E8C4', '#E4D6F0', '#FAD7B5']
 const QUIET_DOTS = ['#EFE6D2', '#E6D7B0', '#DCE4D2', '#F3ECDD', '#E8DFC9', '#D6DFCB'] // ivory, gold and sage, for a blessing
 // the line under the name on a Blessing cover: World English Bible, divine name as "the LORD" (see src/catalog.js words)
-const BLESSING_LINE = ['The LORD bless you,', 'and keep you.', 'Numbers 6:24']
+// The verse under the name on a Blessing cover, picked by the host for the situation. World English Bible (public
+// domain), each checked word for word against digital-lutheran-church/src/data/web-bible on 2026-12-06; the divine
+// name is written "the LORD" as Digital Lutheran Church renders it. Some are the opening of a longer verse.
+// Add a verse only after checking it the same way.
+// label: the situation, in the host's words (not the verse's theme). by: who is speaking, for the two verses in God's or
+// Jesus' own voice, so "I am with you" is never read as the sender talking
+export const VERSES = {
+  blessing: { label: 'A blessing for any time', lines: ['The LORD bless you,', 'and keep you.'], ref: 'Numbers 6:24' },
+  healing: { label: 'Someone who is sick', lines: ['I pray that you may prosper', 'in all things and be healthy,', 'even as your soul prospers.'], ref: '3 John 2' },
+  comfort: { label: 'Someone who is grieving', lines: ['Blessed are those who mourn,', 'for they shall be comforted.'], ref: 'Matthew 5:4' },
+  courage: { label: 'Facing surgery or something frightening', lines: ['Don\u2019t you be afraid,', 'for I am with you.'], ref: 'Isaiah 41:10', by: 'God\u2019s promise' },
+  strength: { label: 'A hard season', lines: ['God is our refuge and strength,', 'a very present help in trouble.'], ref: 'Psalm 46:1' },
+  peace: { label: 'Peace in a hard time', lines: ['Peace I leave with you.', 'My peace I give to you.'], ref: 'John 14:27', by: 'Jesus' },
+}
+export const verseCredit = (v) => (v.by ? `${v.by}, ${v.ref}` : v.ref)
+// The first words after the cover, picked by the host. The default says plainly what this is.
+export const GIFT_LINES = {
+  gathered: 'These blessings were gathered for you.',
+  surrounded: 'You are surrounded by prayer.',
+  holding: 'We are holding you in prayer.',
+}
 export function endHtml(d) {
   const L = lookFor(d)
   const memory = d.moment === 'memory' || (!d.design && d.theme === 'pressedflower')

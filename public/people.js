@@ -1,3 +1,4 @@
+import { doveSvg, VERSES, verseCredit } from '/cover.js'
 // The people in demos and previews: stills from the same free stock clips as the home page reel (Pexels and Mixkit,
 // commercial use allowed; see demo/README.md), cropped small in public/people/. Real faces, because the product is about faces.
 
@@ -35,8 +36,19 @@ export function personSVG(p, { w = 100, h = 156, round = 0 } = {}) {
 // A live mini version of the card the stitcher will render. Same layout as the wide file, scaled to fit.
 const SUBLINE = { birthday: 'happy birthday', congrats: 'you did it', thankyou: 'with thanks', getwell: 'get well soon', missyou: 'we miss you', memory: 'in loving memory', blessing: 'a blessing', team: 'from the team', brand: 'from all of us', welcome: 'welcome home', retirement: 'happy retirement', holiday: 'happy holidays', newyear: 'happy new year', baby: 'welcome to the world', anniversary: 'happy anniversary', wedding: 'congratulations' }
 // (a memorial card always shows the calmest still, never a big grin)
-export function cardPreview({ theme = 'postcard', first = '', host = '', n = null, moment = 'birthday', prompt = '', person = 0 } = {}) {
+export function cardPreview({ theme = 'postcard', first = '', host = '', n = null, moment = 'birthday', prompt = '', person = 0, verse = 'blessing' } = {}) {
   const e = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+  // a Blessing card previews as the card it will be: ivory, a gold double rule, the dove, the name, Numbers 6:24
+  const V = VERSES[verse] || VERSES.blessing
+  if (moment === 'blessing' && theme === 'quietnote') return `<div class="pv pv-bless" style="--pv-bg:#F6F1E7;--pv-fg:#2E2A24">
+    <div style="position:absolute;inset:3cqw;border:2px solid rgba(140,106,36,.55)"></div><div style="position:absolute;inset:4.6cqw;border:1px solid rgba(140,106,36,.4)"></div>
+    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 10cqw">
+      <div style="width:22cqw">${doveSvg()}</div>
+      <div style="font-family:'Crimson Text',Georgia,serif;font-style:italic;color:#8C6A24;font-size:3.6cqw;margin-top:1.4cqw">A blessing for</div>
+      <div style="font-family:'Crimson Text',Georgia,serif;font-size:8.5cqw;line-height:1;margin-top:.4cqw;overflow-wrap:anywhere">${e(first || 'their name')}</div>
+      <div style="font-family:'Crimson Text',Georgia,serif;font-style:italic;font-size:2.6cqw;margin-top:1.2cqw">${e(V.lines.join(' '))}</div>
+      <div style="font-family:'Crimson Text',Georgia,serif;font-weight:600;font-size:1.9cqw;letter-spacing:.5cqw;color:#7A5C1F;margin-top:.6cqw">${e(verseCredit(V).toUpperCase())}</div>
+    </div></div>`
   const name = first || 'their name'
   const eye = theme === 'pressedflower' ? 'in memory of' : theme === 'airmail' ? 'par avion' : 'a card for'
   return `<div class="pv t-${e(theme)}"><div class="pv-edge"></div><span class="pv-tape a"></span><span class="pv-tape b"></span>

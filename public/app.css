@@ -180,3 +180,23 @@ textarea { min-height: 88px; resize: vertical; }
 .m-pop { animation: pop-in 520ms cubic-bezier(.3,1.5,.5,1) both; }
 .m-rise { animation: rise-in 520ms ease-out both; }
 @media (prefers-reduced-motion: reduce) { .m-drop, .m-tape, .m-thunk, .m-ink, .wm-bird.hop, .tnav-logo:hover .wm-bird, .m-pop, .m-rise { animation: none !important; } }
+
+/* ── Blessing cards: the same pages in a quiet skin (ivory, antique gold, sage, the hymnal serif, no bird) ──
+   Pages add body.bless once they know the card is a Blessing (new.html when it's picked, contribute and watch from the
+   card). Only colours, type and the mascot change; every layout and button stays where it is. */
+body.bless {
+  --paper: #F6F1E7; --paper-aged: #EFE6D2; --paper-dark: #DCCFA9;
+  --ink: #2E2A24; --ink-faded: #5A4F3E; --ink-ghost: #7E7159;
+  --pink: #8C6A24; --pink-deep: #6E5219; --pink-pale: #F1E7CF;
+  --cyan: #5B7052; --cyan-light: #A9BF98; --cyan-pale: #E5EBDD;
+  --tint: #EADDB8; --tint-cyan: #DCE4D2; --amber-pale: #F3EBD8; --tape: #E6D7B0;
+}
+body.bless h1, body.bless h2, body.bless .lede { font-family: 'Crimson Text', Georgia, serif; font-weight: 600; letter-spacing: 0; }
+body.bless .btn.primary { box-shadow: 0 6px 16px rgba(140,106,36,0.22); }
+body.bless .tnav::before, body.bless .stripe { background: var(--pink); height: 2px; opacity: 0.55; }
+body.bless .wm-bird { display: none; }
+body.bless .logo b, body.bless .wordmark { color: var(--ink); }
+/* the small video buttons, on every card: readable at arm's length */
+.rail .btn { font-size: 12px; }
+/* Blessing pages are read by every age: helper text at a size older eyes can manage */
+body.bless .ghost, body.bless .muted { font-size: 15px; }

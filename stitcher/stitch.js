@@ -13,7 +13,7 @@ import os from 'node:os'
 import { pipeline } from 'node:stream/promises'
 import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
-import { COVER_SECONDS, END_SECONDS, coverSeconds } from './cover.js'
+import { COVER_SECONDS, END_SECONDS, coverSeconds, endSecondsFor } from './cover.js'
 import { renderFrames, openPainter, WINDOWS } from './render.js'
 
 const run = promisify(execFile)
@@ -308,7 +308,7 @@ export async function stitch(job, { fetchClip, outFile, wideFile = null, shortFi
       await fetchClip(job.introKey, raw)
       const info = await probe(raw)
       const { speech } = await analyze(raw, info)
-      await normalizeClip(raw, norm, { speech, seconds: 20, hasAudio: info.hasAudio, duration: info.duration, sticker: await painter.sticker(job.hostName, null, png('intro-sticker')) })
+      await normalizeClip(raw, norm, { speech, seconds: 20, hasAudio: info.hasAudio, duration: info.duration, sticker: await painter.sticker(job.hostName, null, png('intro-sticker'), job.moment === 'blessing') })
       await push(norm, { kind: 'intro', name: job.hostName, clipId: null })
     }
 
@@ -325,7 +325,7 @@ export async function stitch(job, { fetchClip, outFile, wideFile = null, shortFi
       const { flags, speech } = await analyze(raw, info)
       await onFlags(clip.id, flags, info.duration)
       if (speech) log(`[${job.cardId}]   trimmed to ${speech.start}s-${speech.end}s of ${info.duration.toFixed(1)}s`)
-      await normalizeClip(raw, norm, { speech, seconds: job.clipSeconds, hasAudio: info.hasAudio, duration: info.duration, sticker: await painter.sticker(clip.name, clip.location, png(`sticker-${i}`)), soft: job.moment === 'blessing' })
+      await normalizeClip(raw, norm, { speech, seconds: job.clipSeconds, hasAudio: info.hasAudio, duration: info.duration, sticker: await painter.sticker(clip.name, clip.location, png(`sticker-${i}`), job.moment === 'blessing'), soft: job.moment === 'blessing' })
       items.push({ clip, norm, flags })
       fs.rmSync(raw, { force: true })
     }
@@ -375,7 +375,8 @@ export async function stitch(job, { fetchClip, outFile, wideFile = null, shortFi
         faces.push({ name: it.clip.name, img })
       }
       const dir = path.join(tmp, 'end-frames'); fs.mkdirSync(dir)
-      await makeCover(end, await painter.end({ theme, design: job.design || null, moment: job.moment, first, n: job.clips.length, faces }, dir), END_SECONDS)
+      const endSecs = endSecondsFor(job.moment, faces.length)
+      await makeCover(end, await painter.end({ theme, design: job.design || null, moment: job.moment, first, n: job.clips.length, faces }, dir, 30, endSecs), endSecs)
     } catch (err) {
       log(`[${job.cardId}] end failed, using the plain end card: ${err.message}`)
       await makeCard(end, await painter.card('end', { n: job.clips.length, first, memory: job.moment === 'memory' }, theme, png('end')), 5)
@@ -395,7 +396,7 @@ export async function stitch(job, { fetchClip, outFile, wideFile = null, shortFi
         await makeCover(cover, await painter.cover({ theme, design: job.design || null, moment: job.moment, first, headline: job.headline, host: job.hostName, n: job.clips.length, prompt: job.prompt, photo, next: still ? dataUrl(still) : null }, frames), coverSeconds(job.prompt))
       } catch (err) {
         log(`[${job.cardId}] cover failed, using the title card: ${err.message}`)
-        await makeCard(cover, await painter.card('title', { first, host: job.hostName, n: job.clips.length, prompt: job.prompt, blessing: job.moment === 'blessing' }, theme, png('title')), 4)
+        await makeCard(cover, await painter.card('title', { first, host: job.hostName, n: job.clips.length, prompt: job.prompt, blessing: job.moment === 'blessing', gift: job.design?.gift }, theme, png('title')), 4)
       }
       const { duration: cd } = await probe(cover)
       for (const m of manifest) { m.start = round(m.start + cd); m.end = round(m.end + cd) }
