@@ -19,13 +19,15 @@ export const HEADLINES = {
   birthday: 'Happy birthday,', holiday: 'Happy holidays,', newyear: 'Happy New Year,', baby: 'Welcome to the world,',
   congrats: 'Congratulations,', anniversary: 'Happy anniversary,', wedding: 'Congratulations,', welcome: 'Welcome home,',
   getwell: 'Get well soon,', retirement: 'Happy retirement,', thankyou: 'Thank you,', team: "We'll miss you,",
-  missyou: 'We miss you,', memory: 'Remembering', brand: 'From all of us',
+  missyou: 'We miss you,', memory: 'Remembering', brand: 'From all of us', blessing: 'A blessing for',
 }
-// what drifts across the cover, by occasion. Quiet looks and memorials get nothing.
-const DRIFT = { holiday: 'snow', baby: 'stars', wedding: 'hearts', anniversary: 'hearts', missyou: 'hearts', getwell: 'hearts', memory: null }
+// what drifts across the cover, by occasion. Quiet looks, memorials and blessings get nothing.
+const DRIFT = { holiday: 'snow', baby: 'stars', wedding: 'hearts', anniversary: 'hearts', missyou: 'hearts', getwell: 'hearts', memory: null, blessing: null }
+// the quiet moments (keep in step with src/catalog.js QUIET_MOMENTS): they stay still and never get party pieces
+const QUIET = new Set(['memory', 'blessing'])
 const WORK = new Set(['team', 'retirement', 'brand'])
 
-const FONTS = '<link href="https://fonts.googleapis.com/css2?family=Anton&family=Caveat:wght@500;700&family=Courier+Prime:wght@400;700&family=DM+Sans:opsz,wght@9..40,500;9..40,700&family=DM+Serif+Display:ital@0;1&family=Fredoka:wght@600;700&family=Parisienne&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,700;1,700;1,800&display=swap" rel="stylesheet">'
+const FONTS = '<link href="https://fonts.googleapis.com/css2?family=Anton&family=Caveat:wght@500;700&family=Courier+Prime:wght@400;700&family=DM+Sans:opsz,wght@9..40,500;9..40,700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=IM+Fell+English:ital@0;1&family=DM+Serif+Display:ital@0;1&family=Fredoka:wght@600;700&family=Parisienne&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,700;1,700;1,800&display=swap" rel="stylesheet">'
 const e = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 // the same picks every time for the same card, so remaking a reel never reshuffles its confetti
 function rng(seed) { let h = 2166136261; for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return () => { h += 0x6D2B79F5; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
@@ -146,6 +148,9 @@ const LOOKS = {
 // never touch a layer; PRESETS says which layers each look starts from when someone does.
 const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
 const lum = (h) => { const [r, g, b] = hexRgb(h).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+// an accent colour darkened toward the ink until small text in it reads at 4.5:1 on the paper
+const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
+const readable = (accent, bg, ink) => { let c = accent; for (let t = 0.15; contrast(c, bg) < 4.5 && t <= 1; t += 0.15) c = mixHex(accent, ink, t); return c }
 const mixHex = (a, b, t) => '#' + hexRgb(a).map((c, i) => Math.round((c * (1 - t) + hexRgb(b)[i] * t) * 255).toString(16).padStart(2, '0')).join('')
 
 const PAPERS = {
@@ -169,6 +174,10 @@ const EDGES = {
   gold: { label: 'Gold lines', html: () => '<div class="e-rule"></div>', css: '.e-rule{position:absolute;inset:26px;border:2px solid rgba(227,184,90,.8);border-radius:6px} .e-rule::after{content:"";position:absolute;inset:10px;border:1px solid rgba(227,184,90,.45)}' },
   twine: { label: 'Twine', html: () => '<div class="e-twine v"></div><div class="e-twine h"></div>', css: '.e-twine{position:absolute;background:repeating-linear-gradient(45deg,#C8102E 0 8px,#FBF7EE 8px 16px);box-shadow:0 3px 6px rgba(0,0,0,.25)} .e-twine.v{left:96px;top:0;bottom:0;width:12px} .e-twine.h{left:0;right:0;top:1090px;height:12px}' },
   frame: { label: 'Thin frame', html: (P) => `<div style="position:absolute;inset:34px;border:1.5px solid ${P.ink};opacity:.3"></div>` },
+  // a fine double rule in the accent, like the border of a worship bulletin
+  double: { label: 'Double rule', html: (P, A) => `<div style="position:absolute;inset:30px;border:2px solid ${A};opacity:.55"></div><div style="position:absolute;inset:42px;border:1px solid ${A};opacity:.4"></div>`
+    // a small scroll at the bottom centre, after the cartouche finial in the Barlow engraving (Wellcome Collection, Public Domain Mark)
+    + `<svg style="position:absolute;left:50%;bottom:11px;width:160px;margin-left:-80px" viewBox="0 0 120 30" fill="none" stroke="${A}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="38" y="0" width="44" height="30" fill="${P.bg}" stroke="none"/><path d="M8 16H40c6 0 9-3 9-7c0-3-2-5-5-5c-3 0-4 2-4 4c0 2 1 3 3 3"/><path d="M112 16H80c-6 0-9-3-9-7c0-3 2-5 5-5c3 0 4 2 4 4c0 2-1 3-3 3"/><path d="M60 4c4 0 6 3 6 6c0 3-3 5-6 5c-3 0-6-2-6-5c0-3 2-6 6-6z"/><path d="M52 14c-4 0-6 3-5 6c1 2 4 3 6 1"/><path d="M68 14c4 0 6 3 5 6c-1 2-4 3-6 1"/><path d="M60 15v8"/><path d="M60 23l-2 3h4z"/></svg>` },
 }
 const BULBS = ['#FF5A5F', '#FFD166', '#06D6A0', '#4CC9F0', '#FF9F1C']
 const DECOR = {
@@ -181,6 +190,12 @@ const DECOR = {
   doodles: { label: 'Doodles', loud: true, html: (P) => `<svg class="k-dood" style="right:44px;top:120px;width:150px" viewBox="0 0 100 100"><path style="animation-delay:1.3s" d="M50 8l11 27 29 2-22 19 7 29-25-16-25 16 7-29L10 37l29-2z"/></svg><svg class="k-dood" style="left:118px;bottom:96px;width:110px" viewBox="0 0 100 100"><path style="animation-delay:1.6s" d="M50 84C20 62 8 44 14 28c6-14 26-14 36 2 10-16 30-16 36-2 6 16-6 34-36 56z"/></svg><svg class="k-dood" style="right:50px;bottom:120px;width:120px" viewBox="0 0 100 100"><path style="animation-delay:1.8s" d="M8 60c20-30 30 20 46-8s22 10 38-14"/></svg>`.replace(/class="k-dood"/g, `class="k-dood" stroke="${P.ink}"`), css: '.k-dood{position:absolute;stroke-width:5;fill:none;stroke-linecap:round;stroke-linejoin:round} .k-dood path{stroke-dasharray:400;animation:draw .8s ease-out both}' },
   stamp: { label: 'Stamp', html: (P, A) => `<div class="k-stamp" style="background:${A}"><span>churpie</span><b>&#9829;</b></div><div class="k-pm" style="border-color:${P.ink};color:${P.ink}"><span>with love</span><b>${new Date().getFullYear()}</b></div>`, css: '.k-stamp{position:absolute;right:56px;top:66px;width:120px;height:146px;border:7px dashed rgba(255,255,255,.85);border-radius:6px;transform:rotate(5deg);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font:700 15px "Courier Prime",monospace;letter-spacing:2px;box-shadow:0 6px 14px rgba(0,0,0,.18);animation:stamp .35s cubic-bezier(.2,1.6,.4,1) 1.4s both} .k-stamp b{font-size:56px;line-height:1} .k-pm{position:absolute;right:150px;top:150px;width:150px;height:150px;border:4px solid;border-radius:50%;opacity:.45;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 15px "Courier Prime",monospace;letter-spacing:3px;text-transform:uppercase;transform:rotate(-14deg)} .k-pm b{font-size:24px}' },
   plane: { label: 'Paper plane', html: (P, A) => `<svg class="k-route" viewBox="0 0 720 1280"><path d="M-60 420C160 150 520 90 790 300" stroke="${P.ink}"/></svg><svg class="k-plane" viewBox="0 0 24 24"><path d="M2 12l20-9-7 19-3-8z" fill="${A}"/><path d="M12 14l10-11-13 9z" fill="${mixHex(A, '#000000', 0.3)}"/></svg>`, css: '.k-route{position:absolute;left:0;top:0;width:720px;height:1280px} .k-route path{stroke-width:4;stroke-dasharray:4 16;stroke-linecap:round;fill:none;opacity:.45} .k-plane{position:absolute;left:0;top:0;width:86px;height:86px;margin:-43px;offset-path:path("M-60 420C160 150 520 90 790 300");offset-rotate:auto 45deg;animation:fly 3.2s cubic-bezier(.3,.1,.3,1) .2s both}' },
+  // the Holy Spirit dove: wings spread and gently arched, head up and turned in profile, a small fan of tail below,
+  // an olive sprig in its beak (the one touch of sage green). Simplified from the flying dove in an engraving after
+  // Francis Barlow (Wellcome Collection, Public Domain Mark), drawn for Blessing cards
+  dove: { label: 'Dove', html: (P, A) => `<svg class="k-dove" viewBox="10 30 300 115" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">`
+    + '<g stroke="' + A + '" stroke-width="3.0"><path d="M150 80C128 54 80 38 22 50Q23.8 60.2 34.0 62.0Q39.3 71.4 50.0 70.0Q56.6 79.5 68.0 78.0Q75.8 87.6 88.0 86.0Q96.3 94.7 108.0 92.0Q116.8 99.9 128.0 96.0Q137.4 103.0 148.0 98.0"/><path d="M170.0 80.0C192.0 54.0 240.0 38.0 298.0 50.0Q296.2 60.2 286.0 62.0Q280.7 71.4 270.0 70.0Q263.4 79.5 252.0 78.0Q244.2 87.6 232.0 86.0Q223.7 94.7 212.0 92.0Q203.2 99.9 192.0 96.0Q182.6 103.0 172.0 98.0"/><path d="M153 113L140 134Q145.3 139.8 153.0 138.0Q160.0 142.0 167.0 138.0Q174.7 139.8 180.0 134.0L167 113"/><path d="M149 80C146 96 150 110 160 116C170 110 174 96 171 80"/><path d="M149 70a11 11 0 1 0 22 0a11 11 0 1 0 -22 0"/></g><g stroke="' + A + '" stroke-width="2.0"><path d="M48 52C74 50 96 56 114 66"/><path d="M272.0 52.0C246.0 50.0 224.0 56.0 206.0 66.0"/><path d="M34 62L50 58"/><path d="M286.0 62.0L270.0 58.0"/><path d="M50 70L68 64"/><path d="M270.0 70.0L252.0 64.0"/><path d="M68 78L86 72"/><path d="M252.0 78.0L234.0 72.0"/><path d="M157 116L153 136"/><path d="M163 116L167 136"/></g><path d="M150 67L141 71L150.5 73.5Z" fill="' + A + '" stroke="' + A + '" stroke-width="1.2" stroke-linejoin="round"/><circle cx="155" cy="67" r="1.6" fill="' + A + '"/><g stroke="#6E8559" stroke-width="2.2"><path d="M142 71C134 68 124 67 112 69"/><path d="M134 69c-2-6-6-8-11-7c2 5 6 7 11 7z"/><path d="M127 68c-3 5-7 7-12 6c2-4 7-6 12-6z"/><path d="M119 68c-2-5-6-7-10-6c2 4 6 6 10 6z"/></g>'
+    + '</svg>', css: '.k-dove{position:absolute;left:50%;top:150px;width:350px;margin-left:-175px} .k-dove path{stroke-dasharray:420;stroke-dashoffset:420;animation:draw 1.8s cubic-bezier(.4,0,.2,1) .2s forwards} .k-dove circle{opacity:0;animation:rise .4s ease-out 1.6s forwards} @keyframes draw{to{stroke-dashoffset:0}}' },
   bird: { label: 'Churpie bird', html: () => `<span class="k-bird">${BIRD}</span>`, css: '.k-bird{position:absolute;right:34px;bottom:150px;transform:rotate(-6deg);animation:rise .6s ease-out 1.3s both;filter:drop-shadow(0 6px 8px rgba(26,20,16,.2))}' },
 }
 const FALLS = { auto: 'Suits the occasion', none: 'None', confetti: 'Confetti', snow: 'Snow', mix: 'Snow + confetti', hearts: 'Hearts', stars: 'Stars' }
@@ -188,6 +203,10 @@ const TYPES = {
   classic: { label: 'Classic', name: "'DM Serif Display','Lora',serif", head: "'Caveat','TeX Gyre Chorus',cursive", headSize: 66 },
   script: { label: 'Script', name: "'Parisienne','TeX Gyre Chorus',cursive", head: "'DM Serif Display','Lora',serif", headSize: 46, headItalic: true },
   elegant: { label: 'Elegant', name: "'Playfair Display','Lora',serif", nameItalic: true, nameWeight: 800, head: "'Parisienne','TeX Gyre Chorus',cursive", headSize: 70 },
+  // lighter, bookish type for Blessing cards: a Garamond-style face like a hymnal's, never heavy
+  hymnal: { label: 'Hymnal', name: "'Crimson Text','EB Garamond','Lora',serif", nameWeight: 400, head: "'Crimson Text','Lora',serif", headSize: 56, headItalic: true },
+  // the Fell types, cut for Oxford's press in the 1600s: letterpress character for a Blessing card that wants it
+  fell: { label: 'Old press', name: "'IM Fell English','Crimson Text','Lora',serif", nameWeight: 400, head: "'IM Fell English','Crimson Text',serif", headSize: 54, headItalic: true },
   gentle: { label: 'Gentle', name: "'DM Serif Display','Lora',serif", head: "'DM Serif Display','Lora',serif", headSize: 46, headItalic: true },
   marker: { label: 'Marker', loud: true, name: "'Permanent Marker','Anton',cursive", upper: true, head: "'Caveat','TeX Gyre Chorus',cursive", headSize: 64 },
   round: { label: 'Bold & round', loud: true, name: "'Fredoka','Poppins',sans-serif", nameWeight: 700, head: "'Fredoka','Poppins',sans-serif", headSize: 50 },
@@ -197,6 +216,7 @@ const TYPES = {
 const ACCENTS = {
   pink: ['Pink', '#D4266A', '#FF7FB0'], red: ['Christmas red', '#C8102E', '#FF6B6B'], evergreen: ['Evergreen', '#2D6A4F', '#7BD39A'], gold: ['Gold', '#B98A2E', '#E3B85A'],
   teal: ['Teal', '#0B8A96', '#5FD3DD'], navy: ['Navy', '#1F3A93', '#9DB4FF'], rose: ['Rose', '#A8627A', '#E8A5B9'], plum: ['Plum', '#7A3FC0', '#C9A2F5'],
+  antique: ['Antique gold', '#8C6A24', '#E3B85A'], sage: ['Sage', '#5B7052', '#A9BF98'],
 }
 export const PRESETS = {
   postcard: { paper: 'cream', edge: 'postcard', decor: ['stamp'], fall: 'auto', type: 'classic', accent: 'pink' },
@@ -207,6 +227,7 @@ export const PRESETS = {
   kraft: { paper: 'kraft', edge: 'twine', decor: ['holly'], fall: 'auto', type: 'typewriter', accent: 'evergreen' },
   quietnote: { paper: 'sage', edge: 'none', decor: [], fall: 'none', type: 'gentle', accent: 'teal' },
   pressedflower: { paper: 'ivory', edge: 'frame', decor: ['flowers'], fall: 'none', type: 'gentle', accent: 'rose' },
+  hymnal: { paper: 'ivory', edge: 'double', decor: ['dove'], fall: 'none', type: 'hymnal', accent: 'antique' },
 }
 export const HOLIDAY_BIRTHDAY = { paper: 'winter', edge: 'candy', decor: ['lights', 'holly'], fall: 'mix', type: 'classic', accent: 'red' }
 // for the pickers (and the server's checks): every option's id and label, plus what a swatch needs
@@ -248,7 +269,7 @@ function composeLook(design, memory) {
   ].join('\n')
   const art = P.art + EDGES[D.edge].html(P, A) + decor.map((k) => k.html(P, A)).join('')
   const drift = D.paper === 'party' ? ['#FFE14D', '#fff', '#3DD6E0', '#FF9F6B'] : dark ? ['#F7E3A6', '#fff', A, '#FFD166'] : [A, '#0B9DAA', '#F7C948', '#F58F7C', mixHex(A, '#FFFFFF', 0.5)]
-  const topPad = D.decor.some((k) => k === 'lights' || k === 'ornaments') ? 80 : 0 // things hanging from the top push the words down
+  const topPad = D.decor.some((k) => k === 'lights' || k === 'ornaments') ? 80 : D.decor.includes('dove') ? 170 : 0 // things hanging from the top push the words down
   return { topPad, bg: P.bg, ink: P.ink, accent: A, name: T.name, head: T.head, headSize: T.headSize, headItalic: !!T.headItalic, nameItalic: !!T.nameItalic, nameWeight: T.nameWeight, upper: !!T.upper, drift, css, art, calm: memory, fall: D.fall }
 }
 // what the watch page needs to dress its table and the signed page in a custom design
@@ -261,7 +282,7 @@ export function designVars(design) {
 // snow and confetti passing behind them never make them hard to read
 const halo = (ink) => (lum(ink) > 0.4 ? '0 2px 10px rgba(0,0,0,.65),0 0 3px rgba(0,0,0,.55)' : '0 1px 10px rgba(255,255,255,.95),0 0 3px rgba(255,255,255,.9)')
 const layers = (L) => `.drift{z-index:1} .content,.mark{z-index:2} .low,.b2{position:relative} .low::before,.mark::before,.b2::before{content:'';position:absolute;inset:-26px -40px;z-index:-1;background:radial-gradient(closest-side,${L.bg}e6 55%,${L.bg}00)} .mark,.b2,.low .q{text-shadow:${halo(L.ink)}} .t-confettipop .low .q,.t-confettipop .b2{text-shadow:${halo('#1A1410')}} .t-confettipop .mark{text-shadow:${halo('#FFFFFF')}} body.t-confettipop .low{background:#FFE14D;border-radius:999px;padding:4px 26px 8px 14px;box-shadow:0 6px 14px rgba(0,0,0,.15)} body.t-confettipop .low::before{display:none} body.t-confettipop .b2::before{background:radial-gradient(closest-side,#FFE14De6 55%,#FFE14D00)}`
-const lookFor = (d) => (d.design ? composeLook(d.design, d.moment === 'memory') : LOOKS[d.theme] || LOOKS.postcard)
+const lookFor = (d) => (d.design ? composeLook(d.design, QUIET.has(d.moment)) : LOOKS[d.theme] || LOOKS.postcard)
 const fallFor = (d, L, memory) => {
   if (memory || (!d.design && d.theme === 'pressedflower')) return null
   const auto = d.moment in DRIFT ? DRIFT[d.moment] : 'confetti'
@@ -304,16 +325,24 @@ function driftHtml(kind, colors, rand, calm) {
 export function coverHtml(d) {
   const L = lookFor(d)
   const memory = d.moment === 'memory'
-  const calm = !!L.calm || memory
+  const calm = !!L.calm || QUIET.has(d.moment)
   const rand = rng(`${d.first}|${d.theme}`)
-  const kind = fallFor(d, L, memory)
+  const kind = fallFor(d, L, QUIET.has(d.moment))
   const headline = String(d.headline || '').trim() || HEADLINES[d.moment] || 'A card for'
   const name = String(d.first || '').trim() || 'you'
   const len = name.length
   const big = d.photo ? (len <= 4 ? 190 : len <= 7 ? 150 : len <= 10 ? 116 : len <= 14 ? 92 : 74) : (len <= 4 ? 250 : len <= 7 ? 190 : len <= 10 ? 140 : len <= 14 ? 108 : 84)
   // no count yet (a preview before anyone has joined): say "everyone" instead of a number
   const n = d.n == null || d.n === '' || !(Number(d.n) > 0) ? null : Number(d.n)
-  const chip = memory ? (n === null ? 'remembered by everyone' : n === 1 ? 'one person remembers' : `${n} people remember`)
+  const blessing = d.moment === 'blessing'
+  // a blessing stays quiet: a short name ("Bo") is set large but never poster-sized
+  const bigB = blessing ? Math.min(big, 170) : big
+  // with a photo on a blessing, the photo is the one picture: the dove and the verse step aside so nothing crowds
+  // the words (the verse still opens the card on the contributor page and the keepsake)
+  const noDove = blessing && !!d.photo && String(L.art || '').includes('k-dove')
+  const topPad = noDove ? 0 : (L.topPad || 0)
+  const chip = blessing ? (n === null ? 'held in prayer' : n === 1 ? 'held in prayer by one person' : `held in prayer by ${n} people`)
+    : memory ? (n === null ? 'remembered by everyone' : n === 1 ? 'one person remembers' : `${n} people remember`)
     : WORK.has(d.moment) ? (n === null ? 'from all of us' : n === 1 ? 'a message for you' : `from ${n} people`)
     : (n === null ? 'from everyone who loves you' : n === 1 ? 'from someone who loves you' : `from ${n} people who love you`)
   const q = String(d.prompt || '').trim()
@@ -329,21 +358,26 @@ export function coverHtml(d) {
   .art{position:absolute;inset:0;overflow:hidden}
   .drift{position:absolute;inset:0;overflow:hidden;pointer-events:none} .d{position:absolute;top:-60px}
   .fall{animation:fall linear infinite} .rise{top:auto;bottom:-80px;animation:floatup linear infinite} .tw{animation:twinkle 3s ease-in-out infinite}
-  .content{position:absolute;inset:0;padding:${(d.photo ? 150 : 150) + (L.topPad || 0)}px 54px ${d.photo ? 170 : 190}px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${d.photo ? 22 : 30}px;text-align:center}
+  .content{position:absolute;inset:0;padding:${150 + topPad}px 54px ${d.photo ? 170 : 190}px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${d.photo ? 22 : 30}px;text-align:center}
   .hl{font-family:${L.head};font-size:${L.headSize}px;line-height:1.05;${L.headItalic ? 'font-style:italic;' : ''}color:${L.accent};max-width:600px;overflow-wrap:anywhere;animation:rise .55s cubic-bezier(.2,.8,.2,1) .45s both}
   .ph{width:${len > 10 ? 340 : 370}px;height:${len > 10 ? 400 : 440}px;flex:none;border:16px solid #fff;border-bottom-width:54px;background:#ddd center/cover no-repeat;box-shadow:0 24px 50px rgba(0,0,0,.28);transform:rotate(-3deg);animation:${calm ? 'rise .8s ease-out' : 'drop .7s cubic-bezier(.2,1.4,.4,1)'} .12s both;position:relative}
   .ph::before,.ph::after{content:'';position:absolute;top:-34px;width:130px;height:40px;opacity:.9} .ph::before{left:-30px;background:#F7D96C;transform:rotate(-24deg)} .ph::after{right:-30px;background:#7ECDD5;transform:rotate(22deg)}
   ${calm ? '.ph::before,.ph::after{display:none} .ph{transform:rotate(-1.5deg)}' : ''}
-  .nm{font-family:${L.name};font-size:${big}px;line-height:.95;font-weight:${L.nameWeight || 400};${L.nameItalic ? 'font-style:italic;' : ''}${L.upper ? 'text-transform:uppercase;' : ''}letter-spacing:-1px;max-width:640px;animation:${pop} ${calm ? '.9s ease-out' : '.7s cubic-bezier(.2,1.5,.4,1)'} .7s both}
+  .nm{font-family:${L.name};font-size:${bigB}px;line-height:.95;font-weight:${L.nameWeight || 400};${L.nameItalic ? 'font-style:italic;' : ''}${L.upper ? 'text-transform:uppercase;' : ''}letter-spacing:-1px;max-width:640px;animation:${pop} ${calm ? '.9s ease-out' : '.7s cubic-bezier(.2,1.5,.4,1)'} .7s both}
   .low{position:relative;width:100%;min-height:${d.preview ? 70 : 250}px;display:flex;justify-content:center}
   .chip{position:absolute;top:8px;font-weight:700;font-size:32px;padding:14px 30px;border-radius:999px;background:${L.accent};color:${L.bg};white-space:nowrap;animation:${pop} .5s cubic-bezier(.2,1.5,.4,1) 1.25s both${d.preview || !q ? '' : ',out .35s ease-in 2.85s forwards'}}
   .b2{position:absolute;top:0;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:10px;animation:rise .5s cubic-bezier(.2,.8,.2,1) 3.15s both}
   .ask{font:700 22px 'Courier Prime','DejaVu Sans Mono',monospace;letter-spacing:3px;text-transform:uppercase;opacity:.75}
   .q{font-family:'Caveat','TeX Gyre Chorus',cursive;font-weight:700;font-size:${qSize}px;line-height:1.05;max-width:600px}
+  .vs{font-family:${L.head};font-style:italic;font-size:38px;line-height:1.2;max-width:560px;opacity:.9;animation:rise .7s ease-out 1s both} .vs small{display:block;margin-top:12px;font-family:${L.name};font-style:normal;font-weight:600;font-size:24px;letter-spacing:5px;text-transform:uppercase;color:${readable(L.accent, L.bg, L.ink)}}
+  .chip.plain{background:none!important;color:${L.ink}!important;font-family:${L.head};font-style:italic;font-weight:400;font-size:40px;padding:6px 0}
+  ${blessing ? `.b2 .q{font-family:${L.head};font-style:italic;font-weight:400} .b2 .ask{font-family:${L.head};font-style:italic;font-weight:400;font-size:34px;letter-spacing:0;text-transform:none;opacity:1;color:${readable(L.accent, L.bg, L.ink)}}
+  .content::before{content:'';position:absolute;left:50%;top:50%;width:820px;height:560px;margin:-300px 0 0 -410px;background:radial-gradient(closest-side,rgba(236,190,160,.40),rgba(236,190,160,0));z-index:-1;pointer-events:none}` : ''}
   .mark{position:absolute;left:0;right:0;bottom:64px;text-align:center;font-family:'DM Serif Display','Lora',serif;font-style:italic;font-size:38px;opacity:.9;animation:rise .5s ease-out 1.6s both} .mark b{color:${L.accent};font-style:normal}
   ${MOTION}
   ${L.css}
   ${layers(L)}
+  ${noDove ? '.k-dove{display:none}' : ''}
   </style></head><body class="t-${e(d.theme)}">
   ${reveal ? `<div class="next" style="background-image:url(${d.next})"></div>` : ''}
   <div class="cover"><div class="art">${L.art}</div>${driftHtml(kind, L.drift, rand, calm)}
@@ -351,7 +385,11 @@ export function coverHtml(d) {
       <div class="hl">${e(headline)}</div>
       ${d.photo ? `<div class="ph" style="background-image:url(${d.photo})"></div>` : ''}
       <div class="nm">${e(name)}</div>
-      <div class="low"><div class="chip">${e(chip)}</div>${d.preview || !q ? '' : `<div class="b2"><span class="ask">${e(d.host || 'We')} asked everyone</span><span class="q">“${e(q)}”</span></div>`}</div>
+      ${blessing && !d.photo ? `<div class="vs">${e(BLESSING_LINE[0])}<br>${e(BLESSING_LINE[1])}<small>${e(BLESSING_LINE[2])}</small></div>` : ''}
+      <div class="low">${blessing ? '' : `<div class="chip">${e(chip)}</div>`}${d.preview || !q ? '' : blessing
+        // a blessing is a gift, so the person never sees the host's instruction, only who gathered it
+        ? `<div class="b2"><span class="q">These blessings were gathered for you.</span><span class="ask">from ${e(d.host || 'everyone')} and all who are praying for you</span></div>`
+        : `<div class="b2"><span class="ask">${e(d.host || 'We')} asked everyone</span><span class="q">“${e(q)}”</span></div>`}</div>
     </div>
     <div class="mark">churpie<b>.</b></div>
   </div><script>(function(){var n=document.querySelector('.nm');if(!n)return;var s=parseFloat(getComputedStyle(n).fontSize);function fit(){while(n.scrollWidth>612&&s>48){s-=4;n.style.fontSize=s+'px'}}fit();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit)})()</script></body></html>`
@@ -362,10 +400,14 @@ export function coverHtml(d) {
 // d: { theme, moment, first, n, faces: [{ img? (data: URL), name }], memory? }
 const BIRD = `<svg width="150" height="114" viewBox="0 0 132 100" aria-hidden="true" style="overflow:visible"><path d="M30 56 L7 45 L13 72 L32 66 Z" fill="#D4266A"/><path d="M22 58 C22 38 38 24 56 24 C72 24 82 36 82 50 C82 70 66 82 48 82 C32 82 22 72 22 58 Z" fill="#D4266A"/><g transform="rotate(-10 108 49)"><rect x="89" y="37" width="38" height="25" rx="2" fill="#fff" stroke="#1A1410" stroke-width="2.5"/><rect x="93" y="41" width="30" height="17" fill="none" stroke="#D4266A" stroke-width="2.5" stroke-dasharray="5 4"/><rect x="113" y="42.5" width="7" height="8" fill="#0B9DAA"/></g><path d="M79 42.5 L97 48.5 L79 50 Z" fill="#F2B33D"/><path d="M79 50 L95 51 L79 55.5 Z" fill="#F2B33D"/><path d="M64 57 C58 47 42 47 30 57 C36 59 38 63 34 68 C46 70 58 66 64 57 Z" fill="#0B9DAA"/><circle cx="66" cy="42" r="4.6" fill="#1A1410"/><circle cx="67.6" cy="40.4" r="1.4" fill="#fff"/><path d="M44 82 L41 92 M56 81 L56 92" stroke="#1A1410" stroke-width="3.2" stroke-linecap="round"/></svg>`
 const DOTS = ['#F4B9CF', '#B8E3E8', '#F7E27A', '#D9E8C4', '#E4D6F0', '#FAD7B5']
+const QUIET_DOTS = ['#EFE6D2', '#E6D7B0', '#DCE4D2', '#F3ECDD', '#E8DFC9', '#D6DFCB'] // ivory, gold and sage, for a blessing
+// the line under the name on a Blessing cover: World English Bible, divine name as "the LORD" (see src/catalog.js words)
+const BLESSING_LINE = ['The LORD bless you,', 'and keep you.', 'Numbers 6:24']
 export function endHtml(d) {
   const L = lookFor(d)
   const memory = d.moment === 'memory' || (!d.design && d.theme === 'pressedflower')
-  const calm = !!L.calm || memory
+  const blessing = d.moment === 'blessing' && !memory
+  const calm = !!L.calm || memory || blessing
   const n = Math.max(1, Number(d.n) || (d.faces || []).length || 1)
   const all = d.faces || []
   const shown = all.slice(0, all.length > 24 ? 23 : 24)
@@ -373,10 +415,17 @@ export function endHtml(d) {
   const cells = shown.length + (extra > 0 ? 1 : 0)
   const size = cells <= 4 ? 190 : cells <= 9 ? 150 : cells <= 16 ? 118 : 96
   const step = Math.min(0.16, 2.4 / Math.max(1, cells)) // they all land within ~3 seconds, however many there are
-  const face = (f, i) => `<span class="face" style="animation-delay:${(0.7 + i * step).toFixed(2)}s;${f.img ? `background-image:url(${f.img})` : `background:${DOTS[i % DOTS.length]}`}">${f.img ? '' : `<b>${e(String(f.name || '?').trim().slice(0, 1).toUpperCase())}</b>`}</span>`
-  const people = n === 1 ? '1 person' : `${n} people`
-  const line1 = memory ? `remembered ${e(d.first || '')}.` : 'showed up for you.'
-  const line2 = memory ? 'with love, always.' : "so you know you're loved."
+  const face = (f, i) => `<span class="face" style="animation-delay:${(0.7 + i * step).toFixed(2)}s;${f.img ? `background-image:url(${f.img})` : `background:${(blessing ? QUIET_DOTS : DOTS)[i % DOTS.length]}`}">${f.img ? '' : `<b>${e(String(f.name || '?').trim().slice(0, 1).toUpperCase())}</b>`}</span>`
+  const WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
+  const people = blessing && n < 10 ? (n === 1 ? 'One person' : `${WORDS[n]} people`) : n === 1 ? '1 person' : `${n} people`
+  // a blessing with no photos shows the names as if signed inside a card, not initials in circles
+  const signed = blessing && all.length > 0 && !all.some((f) => f.img)
+  const longest = Math.max(1, ...all.map((f) => String(f.name || '').trim().length))
+  const sigSize = Math.min(all.length <= 6 ? 64 : all.length <= 12 ? 56 : all.length <= 20 ? 50 : 40, Math.floor(1300 / longest))
+  const more = Math.max(n, all.length) - Math.min(all.length, 30)
+  const sig = (f, i) => `<span class="sig" style="animation-delay:${(0.7 + i * step).toFixed(2)}s">${e(String(f.name || '').trim() || 'A friend')}</span>`
+  const line1 = memory ? `remembered ${e(d.first || '')}.` : blessing ? (n === 1 ? 'is praying for you.' : 'are praying for you.') : 'showed up for you.'
+  const line2 = memory ? 'with love, always.' : blessing ? 'You are held in prayer.' : "so you know you're loved."
   return `<!doctype html><html><head><meta charset="utf-8">${FONTS}<style>
   *{box-sizing:border-box;margin:0} html,body{width:720px;height:1280px;overflow:hidden;background:${L.bg}}
   body{position:relative;font-family:'DM Sans','Inter',sans-serif;color:${L.ink};-webkit-font-smoothing:antialiased}
@@ -389,6 +438,8 @@ export function endHtml(d) {
   .faces{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;max-width:640px}
   .face{width:${size}px;height:${size}px;border-radius:50%;background:#ccc center/cover no-repeat;border:${size > 120 ? 7 : 5}px solid #fff;box-shadow:0 10px 24px rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;animation:${calm ? 'rise .7s ease-out' : 'pop .5s cubic-bezier(.2,1.6,.4,1)'} both}
   .face b{font:700 ${Math.round(size * 0.42)}px 'DM Sans',sans-serif;color:#1A1410}
+  .sigs{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 30px;max-width:600px} .sig{white-space:nowrap;font-family:'Caveat','TeX Gyre Chorus',cursive;font-weight:500;font-size:${sigSize}px;line-height:1.15;color:${L.ink};animation:rise .7s ease-out both}
+  ${blessing ? `.face b{font:400 ${Math.round(size * 0.46)}px ${L.name};color:${L.ink}}` : ''}
   .more{font:700 ${Math.round(size * 0.3)}px 'DM Sans',sans-serif;color:#1A1410;background:#fff}
   .low{display:flex;align-items:center;gap:6px;animation:rise .6s ease-out ${(0.9 + cells * step).toFixed(2)}s both}
   .low .q{font-family:'Caveat','TeX Gyre Chorus',cursive;font-weight:700;font-size:50px;line-height:1;white-space:nowrap}
@@ -405,8 +456,8 @@ export function endHtml(d) {
   <div class="cover"><div class="art">${L.art}</div>${calm ? '' : driftHtml(fallFor(d, L, memory), L.drift, rng(`end|${d.first}|${d.theme}`), calm)}
     <div class="content">
       <div><div class="nm">${e(people)}</div><div class="hl" style="margin-top:12px">${line1}</div></div>
-      <div class="faces">${shown.map(face).join('')}${extra > 0 ? `<span class="face more" style="animation-delay:${(0.7 + shown.length * step).toFixed(2)}s">+${extra}</span>` : ''}</div>
-      <div class="low">${memory ? '' : `<span class="bird">${BIRD}</span>`}<span class="q">${line2}</span></div>
+      ${signed ? `<div class="sigs">${all.slice(0, 30).map(sig).join('')}${more > 0 ? `<span class="sig" style="animation-delay:${(0.7 + Math.min(all.length, 30) * step).toFixed(2)}s">and ${more} more</span>` : ''}</div>` : ''}<div class="faces"${signed ? ' style="display:none"' : ''}>${shown.map(face).join('')}${extra > 0 ? `<span class="face more" style="animation-delay:${(0.7 + shown.length * step).toFixed(2)}s">+${extra}</span>` : ''}</div>
+      <div class="low">${memory || blessing ? '' : `<span class="bird">${BIRD}</span>`}<span class="q"${blessing ? ` style="font-family:${L.head};font-style:italic;font-weight:400;font-size:46px"` : ''}>${line2}</span></div>
     </div>
     <div class="mark">churpie<b>.</b><small>churpie.me</small></div>
   </div><script>(function(){var n=document.querySelector('.nm');if(!n)return;var s=parseFloat(getComputedStyle(n).fontSize);function fit(){while(n.scrollWidth>620&&s>60){s-=6;n.style.fontSize=s+'px'}}fit();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit)})()</script></body></html>`

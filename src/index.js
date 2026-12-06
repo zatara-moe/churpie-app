@@ -4,8 +4,8 @@
 
 import { Hono } from 'hono'
 import { isBusinessEmail, newId, newToken, plusDays, nowIso, sanitize, escapeHtml, firstName } from './lib.js'
-import { MOMENTS, VIBES, vibesFor, looksFor, MOODS, SONGS, songsFor, HEADLINE_MAX } from './catalog.js'
-import { cleanDesign } from '../public/cover.js'
+import { MOMENTS, VIBES, vibesFor, looksFor, MOODS, SONGS, songsFor, HEADLINE_MAX, isQuiet } from './catalog.js'
+import { cleanDesign, PRESETS } from '../public/cover.js'
 
 const app = new Hono()
 
@@ -160,8 +160,11 @@ const emailOn = (env) => !!env.RESEND_API_KEY
 const LIFETIME = (env) => Number(env.CLIP_LIFETIME_DAYS || 14)
 const looksLikeEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e || '')
 
-async function sendEmail(env, { to, subject, lines, button, after = [], replyTo = null, why = "You're getting this because you made a card on churpie.me." }) {
+// A Blessing card says "video", never "reel" (Instagram's word means little to most churchgoers)
+const plainWords = (t) => String(t).replace(/\breels\b/g, 'videos').replace(/\bReels\b/g, 'Videos').replace(/\breel\b/g, 'video').replace(/\bReel\b/g, 'Video')
+async function sendEmail(env, { to, subject, lines, button, after = [], replyTo = null, why = "You're getting this because you made a card on churpie.me.", moment = null }) {
   if (!emailOn(env) || !to) return { skipped: true }
+  if (moment === 'blessing') { subject = plainWords(subject); lines = lines.map(plainWords); after = after.map(plainWords); if (button) button = { ...button, label: plainWords(button.label) } }
   const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]))
   const p = (t) => `<p style="margin:0 0 14px;font:16px/1.5 -apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#1A1410">${esc(t)}</p>`
   const html = `<div style="background:#F5F0E8;padding:28px 16px"><div style="max-width:480px;margin:0 auto;background:#fff;border-radius:18px;padding:28px 24px">`
@@ -304,7 +307,7 @@ function coverChoices(b, moment) {
   // a design the host built layer by layer (public/cover.js). A memorial keeps only the quiet choices.
   if (b.design !== undefined) {
     const d = b.design ? cleanDesign(b.design) : null
-    if (d && moment === 'memory') {
+    if (d && isQuiet(moment)) { // a memorial or a blessing keeps only the quiet choices
       if (d.paper === 'party') d.paper = 'ivory'
       if (d.type === 'marker' || d.type === 'round') d.type = 'gentle'
       d.decor = d.decor.filter((k) => k !== 'doodles')
@@ -348,6 +351,7 @@ async function tellContributors(env) {
     const until = r.expires_at ? new Date(r.expires_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }) : ''
     await sendEmail(env, {
       to: r.email,
+      moment: r.moment,
       subject: memorial ? `The reel in memory of ${first} has been watched` : `${first} opened the reel you were part of`,
       lines: [
         memorial ? `${you}, the reel in memory of ${first} has been watched.` : `${you}, ${first} watched the reel you helped make.`,
@@ -540,9 +544,13 @@ app.post('/api/cards', async (c) => {
   // only a theme that suits the moment; anything else falls back to the moment's own
   const fits = looksFor(moment)
   const vibe = fits.find((v) => v.id === b.vibe) ? b.vibe : (fits[0]?.id || 'postcard')
-  const cover = coverChoices({ song: b.song || null, headline: b.headline || '', design: b.design || null }, moment)
+  // a Blessing card the host didn't restyle wears the Hymnal design (ivory, double rule, dove, Numbers 6:24)
+  // (only when no design was sent at all: a host who picked plain Quiet note sends design: null and keeps it)
+  const design = b.design !== undefined ? (b.design || null) : (moment === 'blessing' && vibe === 'quietnote' ? { ...PRESETS.hymnal } : null)
+  const cover = coverChoices({ song: b.song || null, headline: b.headline || '', design }, moment)
   let tone = ['funny', 'heartfelt', 'hype', 'quiet'].includes(b.tone) ? b.tone : null
-  if (moment === 'memory' && tone === 'hype') tone = 'quiet' // big energy never fits a memorial
+  if (isQuiet(moment) && tone === 'hype') tone = 'quiet' // big energy never fits a memorial or a blessing
+  if (moment === 'blessing' && tone === 'funny') tone = 'quiet' // nor does a joke on a prayer card
   const rules = Array.isArray(b.rules) ? b.rules.map((r) => sanitize(r, 80)).filter(Boolean).slice(0, 5) : []
   const clipSeconds = Number(b.clipSeconds) === 30 ? 30 : 15
   let hostEmail = sanitize(b.hostEmail, 120)?.toLowerCase() || null
@@ -575,6 +583,8 @@ app.post('/api/cards', async (c) => {
   }
   c.executionCtx.waitUntil(refreshOg(c.env, id, ['invite']))
   await logEvent(c.env.DB, id, 'created')
+  // started from a partner site's link (/new?from=dlc): one event with no names or emails, so the admin can count them
+  if (b.from === 'dlc') await logEvent(c.env.DB, id, 'from_dlc')
   await factsQuiet(getCard(c.env.DB, 'id', id).then((card) => factsBase(c.env.DB, card, { google: byGoogle })))
 
   const base = c.env.APP_URL
@@ -1288,6 +1298,7 @@ app.put('/api/stitch/final/:cardId', async (c) => {
   const first = firstName(card.recipient_name)
   c.executionCtx.waitUntil(sendEmail(c.env, {
     to: card.host_email,
+    moment: card.moment,
     subject: `${first}'s reel is ready`,
     lines: [`${first}'s reel is ready. Watch it first, then send ${first} the link, or download it to keep.`],
     button: { label: 'Watch and send it', url: `${c.env.APP_URL}/h/${card.host_token}` },
@@ -1577,7 +1588,7 @@ app.post('/api/admin/cards/:id/nudge', async (c) => {
     if (!sent.ok) return bad(c, 'The email did not send. Check Resend.', 502)
   } else {
     const m = await nudgeMessage(c.env, card, b.kind, b.note); if (!m) return bad(c, 'There is no nudge for this problem.')
-    const sent = await sendEmail(c.env, { to: m.to, subject: m.subject, lines: m.lines, button: m.button, replyTo: m.replyTo })
+    const sent = await sendEmail(c.env, { to: m.to, subject: m.subject, lines: m.lines, button: m.button, replyTo: m.replyTo, moment: card.moment })
     if (sent.skipped) return bad(c, 'Email is off (RESEND_API_KEY is not set).', 503)
     if (sent.ok === false) return bad(c, 'The email did not send. Check Resend.', 502)
   }
@@ -1999,7 +2010,7 @@ app.get('/w/:token', async (c) => {
   const { count } = await c.env.DB.prepare(`SELECT COUNT(*) AS count FROM clips WHERE card_id = ? AND status = 'ready'`).bind(card.id).first()
   const memorial = card.moment === 'memory'
   return page(c, 'watch.html', {
-    title: memorial ? `In memory of ${card.recipient_name}` : `${card.recipient_name}, ${count} ${count === 1 ? 'person' : 'people'} made you something`,
+    title: memorial ? `In memory of ${card.recipient_name}` : card.moment === 'blessing' ? `${card.recipient_name}, ${count} ${count === 1 ? 'person is' : 'people are'} praying for you` : `${card.recipient_name}, ${count} ${count === 1 ? 'person' : 'people'} made you something`,
     description: memorial ? `${count} ${count === 1 ? 'person' : 'people'} shared what they remember. Gathered by ${card.host_name}. Find a quiet moment.` : `From ${card.host_name} and everyone who loves you. Find a quiet moment.`,
     image: `${c.env.APP_URL}/og/w/${card.watch_token}.png?v=${ogV(card)}`,
   })
@@ -2085,6 +2096,7 @@ async function sweep(env) {
     const first = firstName(card.recipient_name)
     await sendEmail(env, {
       to: card.host_email,
+      moment: card.moment,
       subject: `${first}'s reel is deleted in 2 days`,
       lines: [`A reminder: churpie deletes ${first}'s reel and every message in 2 days, as promised.`, `If you haven't yet, download it to keep it forever.`],
       button: { label: 'Open your card to download it', url: `${env.APP_URL}/h/${card.host_token}` },

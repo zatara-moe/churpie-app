@@ -176,7 +176,7 @@ if (data.peek) document.body.insertAdjacentHTML('afterbegin', '<div role="status
 const first = firstName(card.recipientName)
 const n = people.length
 const totalSec = manifest ? Math.round(manifest[manifest.length - 1]?.end || 0) : n * card.clipSeconds
-const MOMENT = { birthday: 'for your birthday', congrats: 'to say congratulations', thankyou: 'to say thank you', getwell: 'to say get well soon', missyou: 'because we miss you', memory: 'in memory', team: 'from the team', brand: '', welcome: 'to welcome you home', retirement: 'for your retirement', holiday: 'for the holidays', newyear: 'for the new year', baby: 'to welcome you', anniversary: 'for your anniversary', wedding: 'for your wedding' }
+const MOMENT = { birthday: 'for your birthday', congrats: 'to say congratulations', thankyou: 'to say thank you', getwell: 'to say get well soon', missyou: 'because we miss you', memory: 'in memory', blessing: 'with a blessing', team: 'from the team', brand: '', welcome: 'to welcome you home', retirement: 'for your retirement', holiday: 'for the holidays', newyear: 'for the new year', baby: 'to welcome you', anniversary: 'for your anniversary', wedding: 'for your wedding' }
 
 // a memorial reel is watched by the people who loved them, so it never speaks to the person as "you"
 const memorial = card.moment === 'memory'
@@ -470,7 +470,9 @@ let asked = false
 try { asked = !!localStorage.getItem(`churpie:reactAsked:${token}`) } catch {}
 vid.addEventListener('ended', () => {
   if (!canReact && reactionUrl) return toast(`${first} recorded a video back. Tap "Watch ${first}'s video back" below.`, 7000)
-  toast(`That's everyone. ${n} ${n === 1 ? 'person' : 'people'} showed up for you. Tap Keep it forever to save it.`, 6000)
+  toast(card.moment === 'blessing'
+    ? `That's everyone. ${n} ${n === 1 ? 'person is' : 'people are'} praying for you. Tap Keep it forever to save it.`
+    : `That's everyone. ${n} ${n === 1 ? 'person' : 'people'} showed up for you. Tap Keep it forever to save it.`, 6000)
   // asked once, gently, the first time the reel finishes on this phone
   if (canReact && !reactionUrl && !asked) { asked = true; try { localStorage.setItem(`churpie:reactAsked:${token}`, '1') } catch {} setTimeout(askReact, 2500) }
 })

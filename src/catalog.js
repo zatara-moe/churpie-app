@@ -20,6 +20,18 @@ export const MOMENTS = [
   { id: 'thankyou', label: 'Thank you', icon: 'heart', prompt: 'What do you want to thank {name} for?', ideas: ['Finish this sentence: because of you, I...', 'When did {name} show up for you when it mattered?'], byTone: { funny: "What's something {name} did for you that you still laugh about?", heartfelt: "What would have gone differently without {name}?", hype: "Tell {name} what a difference they made.", quiet: "What's one small kindness from {name} you never forgot?" }, tone: 'heartfelt', vibe: 'milestonegold' },
   { id: 'team', label: 'Team send-off', icon: 'users-three', prompt: 'What will you miss most about working with {name}?', ideas: ["What's one thing {name} made better around here?", 'What do you wish {name} luck with next?'], byTone: { funny: "What's the inside joke {name} is leaving us with?", heartfelt: "What did you learn from working next to {name}?", hype: "What is {name} going to be great at next?", quiet: "What will the room feel like without {name}?" }, tone: 'funny', vibe: 'kraft' },
   { id: 'missyou', label: 'Miss you', icon: 'paper-plane-tilt', prompt: 'What do you miss most about {name}?', ideas: ["What do you keep wanting to tell {name}?", "What's the first thing you'll do together next time?"], byTone: { funny: "What's happened lately that {name} would have laughed at?", heartfelt: "What reminds you of {name}?", hype: "What are we doing the day {name} is back?", quiet: "What's one small thing you miss about having {name} around?" }, tone: 'heartfelt', vibe: 'airmail' },
+  // A blessing or a prayer for someone: sickness, grief, a baptism birthday, a sending, plain thanks to God for them.
+  // Quiet like a memorial (no confetti, no big energy, gentle songs only) and never carries a sponsor.
+  // words: short passages a contributor can read aloud if they don't know what to say. World English Bible (public
+  // domain), checked word for word against the WEB text in digital-lutheran-church/src/data/web-bible on 2026-12-06.
+  // The divine name is written "the LORD", the way Digital Lutheran Church renders it, never vocalized.
+  { id: 'blessing', label: 'Blessing', icon: 'candle', quiet: true, noSponsor: true, prompt: 'What blessing or prayer do you want to give {name}?', ideas: ['Read one of the blessings below, then add one line of your own for {name}.', 'What verse has held you that you want {name} to have?', 'What are you asking God for, for {name}?', 'What do you thank God for about {name}?'], byTone: { heartfelt: 'What do you want {name} to know God is holding for them?', quiet: 'Read one of the blessings below slowly, then say {name}\'s name.' }, tone: 'quiet', vibe: 'quietnote',
+    words: [
+      { ref: 'Numbers 6:24–26', text: 'The LORD bless you, and keep you. The LORD make his face to shine on you, and be gracious to you. The LORD lift up his face toward you, and give you peace.' },
+      { ref: 'Psalm 121:7–8', text: 'The LORD will keep you from all evil. He will keep your soul. The LORD will keep your going out and your coming in, from this time forward, and forever more.' },
+      { ref: 'Romans 15:13', text: 'Now may the God of hope fill you with all joy and peace in believing, that you may abound in hope, in the power of the Holy Spirit.' },
+      { ref: 'Philippians 4:7', text: 'And the peace of God, which surpasses all understanding, will guard your hearts and your thoughts in Christ Jesus.' },
+    ] },
   { id: 'memory', label: 'In memory', icon: 'flower-lotus', prompt: "What's one small moment with {name} you still think about?", ideas: ['What did {name} teach you that you still carry?', 'What would you tell {name} if you could?'], byTone: { funny: "What's a story about {name} that still makes you smile?", heartfelt: "What did {name} mean to you?", quiet: "Where do you still feel {name} with you?" }, tone: 'quiet', vibe: 'pressedflower' },
   { id: 'brand', label: 'For a business', icon: 'users-four', prompt: "Tell your first-day story, and say where you're from.", ideas: ['What do you love about working here?'], tone: 'heartfelt', vibe: 'postcard' },
 ]
@@ -30,7 +42,7 @@ export const VIBES = [
   { id: 'postcard', label: 'Postcard', for: 'birthdays and everyday', music: 'celebration', moments: ['birthday', 'congrats', 'welcome', 'retirement', 'thankyou', 'getwell', 'missyou', 'team', 'brand', 'holiday', 'newyear', 'baby', 'anniversary', 'wedding'] },
   { id: 'milestonegold', label: 'Milestone gold', for: 'big birthdays and anniversaries', music: 'everyday', moments: ['birthday', 'congrats', 'retirement', 'thankyou', 'team', 'brand', 'holiday', 'newyear', 'baby', 'anniversary', 'wedding'] },
   { id: 'airmail', label: 'Airmail', for: 'welcome home, far away', music: 'everyday', moments: ['birthday', 'welcome', 'retirement', 'thankyou', 'getwell', 'missyou', 'team', 'holiday', 'baby', 'anniversary', 'wedding'] },
-  { id: 'quietnote', label: 'Quiet note', for: 'get well, hard moments', music: 'reflective', moments: ['welcome', 'thankyou', 'getwell', 'missyou', 'memory', 'holiday', 'baby'] },
+  { id: 'quietnote', label: 'Quiet note', for: 'get well, hard moments, blessings', music: 'reflective', moments: ['blessing', 'welcome', 'thankyou', 'getwell', 'missyou', 'memory', 'holiday', 'baby'] },
   { id: 'kraft', label: 'Kraft parcel', for: 'holidays and big groups', music: 'everyday', moments: ['birthday', 'congrats', 'welcome', 'retirement', 'thankyou', 'missyou', 'team', 'brand', 'holiday', 'newyear', 'wedding'] },
   { id: 'pressedflower', label: 'Pressed flower', for: 'in memory', music: 'reflective', moments: ['memory'] },
   { id: 'confettipop', label: 'Confetti pop', for: "kids' birthdays", music: 'celebration', moments: ['birthday', 'congrats', 'newyear'] },
@@ -62,15 +74,19 @@ export const SONGS = [
   { id: 'lullaby-1', mood: 'lullaby', label: 'Music box' }, { id: 'lullaby-2', mood: 'lullaby', label: 'Brahms lullaby' },
   { id: 'reflective-1', mood: 'reflective', label: 'Gymnopédie' }, { id: 'reflective-2', mood: 'reflective', label: 'A big full heart' }, { id: 'reflective-3', mood: 'reflective', label: 'Amazing grace' }, { id: 'reflective-churpie', mood: 'reflective', label: 'Still water' },
 ]
-// a memorial only offers gentle songs; every other card can use any of them
+// a memorial or a blessing only offers gentle songs; every other card can use any of them
 const MEMORY_MOODS = ['reflective', 'everyday', 'slowdance']
-export function songsFor(momentId) { return momentId === 'memory' ? SONGS.filter((s) => MEMORY_MOODS.includes(s.mood)) : SONGS }
+// the quiet moments: no confetti, no party paper, no big energy, gentle songs only
+export const QUIET_MOMENTS = ['memory', 'blessing']
+export const isQuiet = (momentId) => QUIET_MOMENTS.includes(momentId)
+// a blessing only offers the quiet songs (Amazing grace and the reflective ones): no jazz, no romance
+export function songsFor(momentId) { return momentId === 'blessing' ? SONGS.filter((s) => s.mood === 'reflective') : isQuiet(momentId) ? SONGS.filter((s) => MEMORY_MOODS.includes(s.mood)) : SONGS }
 export const HEADLINE_MAX = 40
 
 // Every look a card can wear: the ones made for this moment first, then the rest, so people can dress any occasion
-// how they like. Two limits stay: a memorial only gets the quiet looks, and the memorial look stays on memorials.
+// how they like. Two limits stay: a memorial or a blessing only gets the quiet looks, and the memorial look stays on memorials.
 export function looksFor(momentId) {
-  if (momentId === 'memory') return vibesFor('memory')
+  if (isQuiet(momentId)) return vibesFor(momentId) // a memorial or a blessing only gets the looks made for it
   const suited = vibesFor(momentId)
   return [...suited, ...VIBES.filter((v) => v.id !== 'pressedflower' && !suited.includes(v))]
 }

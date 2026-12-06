@@ -98,6 +98,7 @@
 
   <!-- step 1: who and what -->
   <form id="step1" class="stack card" autocomplete="off">
+    <div class="hidden" id="fromLine" style="margin: 0; background: var(--amber-pale, #FFF3D6); border-radius: 14px; padding: 12px 14px; font-size: 15px; line-height: 1.45"><b>Started from Digital Lutheran Church</b><br>Churpie is a separate website that gathers short videos and written notes from family and friends into one video. Digital Lutheran Church never sees your card or anyone's message.</div>
     <h1>Who's this one for?</h1>
     <label class="field"><span>Their first name <span class="eg">· like Rosa, or Rosa &amp; Sam</span></span><input type="text" name="recipientName" required maxlength="60" autocapitalize="words"></label>
     <label class="field"><span>Your name <span class="eg">· so people know who's asking</span></span><input type="text" name="hostName" required maxlength="60" autocapitalize="words" autocomplete="given-name"></label>
@@ -111,8 +112,8 @@
 
   <!-- step 2: the brief -->
   <form id="step2" class="stack card hidden" autocomplete="off">
-    <h1>What should everyone answer?</h1>
-    <p class="muted">Everyone sees this question right before they record, and it opens the reel. One question turns 20 hellos into one story.</p>
+    <h1 id="askH">What should everyone answer?</h1>
+    <p class="muted" id="askP">Everyone sees this question right before they record, and it opens the reel. One question turns 20 hellos into one story.</p>
     <label class="field">The question
       <textarea name="prompt" required maxlength="240"></textarea>
     </label>
@@ -121,7 +122,7 @@
     <p class="ghost" style="margin-top: -6px">Shown to everyone as a hint, next to the question.</p>
     <div class="choices" id="tones" role="group" aria-label="tone"></div>
     <details class="more">
-      <summary>More options <span class="ghost">house rules, longer messages</span></summary>
+      <summary>More options <span class="ghost" id="moreHint">house rules, longer messages</span></summary>
       <div class="stack" style="gap: 4px; margin-top: 10px">
         <div class="stack" id="rules" style="gap: 4px"></div>
         <label class="check"><input type="checkbox" name="thirty"> Let people record 30 seconds instead of 15</label>
@@ -232,7 +233,7 @@
 import { api, $, $$, toast, share, escapeHtml, firstName, verb, rememberBoard, botCheck, googleButton } from '/app.js'
 import { cardPreview } from '/people.js'
 import { mountDesigner } from '/designer.js'
-import { HOLIDAY_BIRTHDAY } from '/cover.js'
+import { HOLIDAY_BIRTHDAY, PRESETS } from '/cover.js'
 import { icon } from '/brand.js'
 
 const state = { moment: 'birthday', tone: null, vibe: 'postcard', song: null, headline: '', design: null, holiday: false }
@@ -298,8 +299,14 @@ function showEmail(on) {
   emailInput.required = on && !googleCredential
 }
 // arriving from a moment on the home page (/new?moment=getwell) preselects it and its card
-const picked = moments.find((m) => m.id === new URLSearchParams(location.search).get('moment'))
-if (picked) { state.moment = picked.id; state.vibe = picked.vibe; $('#moments').classList.add('folded'); $('#occChange').classList.remove('hidden') }
+// arriving from Digital Lutheran Church (/new?from=dlc) starts a Blessing card unless the link names another moment,
+// and says where they came from so they know they're in the right place. Nothing about them goes back to DLC.
+const fromDlc = new URLSearchParams(location.search).get('from') === 'dlc'
+const picked = moments.find((m) => m.id === (new URLSearchParams(location.search).get('moment') || (fromDlc ? 'blessing' : '')))
+if (fromDlc) $('#fromLine').classList.remove('hidden')
+// a Blessing card starts in the Hymnal design; leaving Blessing drops it again
+const fitBlessing = () => { if (state.moment === 'blessing' && !state.design) state.design = { ...PRESETS.hymnal }; else if (state.moment !== 'blessing' && state.design?.decor?.includes('dove') && state.design?.type === 'hymnal') state.design = null }
+if (picked) { state.moment = picked.id; state.vibe = picked.vibe; fitBlessing(); $('#moments').classList.add('folded'); $('#occChange').classList.remove('hidden') }
 $('#occChange').onclick = () => { $('#moments').classList.remove('folded'); $('#occChange').classList.add('hidden') }
 // arriving from a closed or full card (/new?for=Rosa) starts a card for the same person
 const forName = new URLSearchParams(location.search).get('for')
@@ -326,7 +333,7 @@ function choiceButtons(root, items, key, render, cls = 'choice') {
     const b = e.target.closest(`.${cls}`); if (!b) return
     state[key] = b.dataset.id
     $$(`.${cls}`, root).forEach((x) => x.setAttribute('aria-pressed', x === b))
-    if (key === 'moment') { const m = moments.find((x) => x.id === b.dataset.id); state.vibe = m.vibe; markTheme() }
+    if (key === 'moment') { const m = moments.find((x) => x.id === b.dataset.id); state.vibe = m.vibe; fitBlessing(); markTheme() }
     paint()
   })
 }
@@ -367,17 +374,33 @@ choiceButtons($('#tones'), TONES.map(([id, label, hint]) => ({ id, label, hint }
 // "Loud" never fits a memorial
 function fitTones() {
   const loud = $('#tones [data-id="hype"]'); if (!loud) return
-  const off = state.moment === 'memory'
+  const off = state.moment === 'memory' || state.moment === 'blessing'
   loud.hidden = off
+  // a joke doesn't fit a prayer card either
+  const fun = $('#tones [data-id="funny"]'), noFun = state.moment === 'blessing'
+  if (fun) { fun.hidden = noFun; if (noFun && state.tone === 'funny') { state.tone = 'quiet'; $$('#tones .choice').forEach((x) => x.setAttribute('aria-pressed', x.dataset.id === 'quiet')) } }
+  fitCopy()
   if (off && state.tone === 'hype') { state.tone = 'quiet'; $$('#tones .choice').forEach((x) => x.setAttribute('aria-pressed', x.dataset.id === 'quiet')) }
 }
 $('#moments').addEventListener('click', fitTones)
 fitTones()
+// A Blessing card speaks plainly: "video", not "reel", and an invitation instead of a question to answer
+function reelWord() { return state.moment === 'blessing' ? 'video' : 'reel' }
+function fitCopy() {
+  const b = state.moment === 'blessing'
+  $('#askH').textContent = b ? 'What should everyone be invited to say?' : 'What should everyone answer?'
+  $('#askP').textContent = b ? 'Everyone sees this right before they record. There are blessings they can read aloud too, so nobody is stuck for words.' : 'Everyone sees this question right before they record, and it opens the reel. One question turns 20 hellos into one story.'
+  $('#moreHint').textContent = b ? 'longer messages' : 'house rules, longer messages'
+  if (!$('#emailNote').dataset.warned) $('#emailNote').textContent = `We'll email you a link to open your card, and the finished ${reelWord()} later. No newsletter.`
+  if (!$('#step3 [name=deadlineAt]')?.value) $('#whenNote').textContent = `You can close it yourself any time by making the ${reelWord()}.`
+}
 // step 3: the cover designer (public/designer.js), the same moving cover the reel opens with
 let designer = null
 function renderThemes() {
   const name = firstName($('#step1 [name=recipientName]').value)
-  $('#coverSub').textContent = `It's the first thing ${name || 'they'} ${name ? verb(name, 'sees', 'see') : 'see'} when they press play. Pick a look and a song. You can change both later.`
+  $('#coverSub').textContent = state.moment === 'blessing'
+    ? `We've picked a gentle look and a quiet song for ${name || 'them'}. You can keep it just as it is, or change it.`
+    : `It's the first thing ${name || 'they'} ${name ? verb(name, 'sees', 'see') : 'see'} when they press play. Pick a look and a song. You can change both later.`
   const data = () => ({ ...current(), first: firstName($('#step1 [name=recipientName]').value) || 'them', n: null })
   if (!designer) designer = mountDesigner($('#themes'), { catalog: { vibes, moods, songs, headlineMax }, value: state, data, onChange: paint })
   else designer.refresh()
@@ -433,7 +456,7 @@ $('#when').addEventListener('click', (e) => {
   if (d === 'pick') { inp.focus(); inp.showPicker?.() }
   else if (!d) inp.value = ''
   else { const t = new Date(Date.now() + Number(d) * 86400000); t.setHours(21, 0, 0, 0); const p = (n) => String(n).padStart(2, '0'); inp.value = `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}T21:00` }
-  $('#whenNote').textContent = !d ? 'You can close it yourself any time by making the reel.' : d === 'pick' ? 'Pick the day and time.' : `Open until ${new Date(inp.value).toLocaleString([], { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric' })}.`
+  $('#whenNote').textContent = !d ? `You can close it yourself any time by making the ${reelWord()}.` : d === 'pick' ? 'Pick the day and time.' : `Open until ${new Date(inp.value).toLocaleString([], { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric' })}.`
 })
 
 // ── waiting for the host to open their email ─────────────────────────────────
@@ -539,7 +562,7 @@ $('#step3').addEventListener('submit', async (e) => {
     const res = await api('/api/cards', { method: 'POST', body: {
       recipientName: f1.get('recipientName'), hostName: f1.get('hostName'), moment: state.moment,
       prompt: f2.get('prompt'), tone: state.tone, rules: $$('#rules input:checked').map((x) => x.value),
-      turnstile: await botCheck(), clipSeconds: secs, vibe: state.vibe, design: state.design, song: state.song, headline: state.headline, deadlineAt: f3.get('deadlineAt') ? new Date(f3.get('deadlineAt')).toISOString() : null, hostEmail: f3.get('hostEmail') || null, googleCredential,
+      turnstile: await botCheck(), clipSeconds: secs, vibe: state.vibe, design: state.design, song: state.song, headline: state.headline, from: fromDlc ? 'dlc' : undefined, deadlineAt: f3.get('deadlineAt') ? new Date(f3.get('deadlineAt')).toISOString() : null, hostEmail: f3.get('hostEmail') || null, googleCredential,
     } })
     const first = firstName(f1.get('recipientName')), host = firstName(f1.get('hostName'))
     if (res.checkEmail) { remember({ id: res.id, email: res.email, first, at: Date.now() }); showCheckEmail(res, first); return }
@@ -547,13 +570,16 @@ $('#step3').addEventListener('submit', async (e) => {
     $('#doneTitle').textContent = `${first}'s card is ready.`
     $('#doneSub').textContent = `Now send it to everyone who loves ${first}. Each person adds a few seconds.`
     $('#firstName3').textContent = first
-    $('#msg').value = `I'm making a surprise video for ${first} and I'd love you in it. Tap the link, record ${secs} seconds, done. No sign-in needed. (Shh, don't tell ${first}.)`
-    $('#unfurl').innerHTML = `<img src="/og/${state.vibe}.png" alt="" style="display:block;width:100%;aspect-ratio:1200/630"><div class="t"><b>${escapeHtml(host)} is making a surprise video for ${escapeHtml(first)}</b><span>${escapeHtml(new URL(invite).host)}</span></div>`
+    const blessing = state.moment === 'blessing'
+    $('#msg').value = blessing
+      ? `I'm gathering blessings and prayers for ${first}, and I'd love yours. Tap the link and record ${secs} seconds. If you're not sure what to say, there are blessings there you can read.`
+      : `I'm making a surprise video for ${first} and I'd love you in it. Tap the link, record ${secs} seconds, done. No sign-in needed. (Shh, don't tell ${first}.)`
+    $('#unfurl').innerHTML = `<img src="/og/${state.vibe}.png" alt="" style="display:block;width:100%;aspect-ratio:1200/630"><div class="t"><b>${escapeHtml(host)} is ${blessing ? 'gathering blessings for' : 'making a surprise video for'} ${escapeHtml(first)}</b><span>${escapeHtml(new URL(invite).host)}</span></div>`
     const text = () => `${$('#msg').value}\n${invite}`
     const wire = () => {
       $('#viaText').href = `sms:?&body=${encodeURIComponent(text())}`
       $('#viaWhatsApp').href = `https://wa.me/?text=${encodeURIComponent(text())}`
-      $('#viaEmail').href = `mailto:?subject=${encodeURIComponent(`A surprise video for ${first}`)}&body=${encodeURIComponent(text())}`
+      $('#viaEmail').href = `mailto:?subject=${encodeURIComponent(blessing ? `Blessings for ${first}` : `A surprise video for ${first}`)}&body=${encodeURIComponent(text())}`
     }
     const grow = () => { const t = $('#msg'); t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px' }
     wire(); grow(); $('#msg').addEventListener('input', () => { wire(); grow() })

@@ -52,12 +52,12 @@ const THEME_BG = { postcard: '0xF5F0E8', airmail: '0xF7F3EA', quietnote: '0xF3EF
 // first (a wedding gets a slow dance, a new baby a lullaby), then the card theme, then the vibe. Within a mood the
 // card's id picks the track, so different cards get different tracks but one card always sounds the same if remade.
 // Drop a new <mood>-<n>.mp3 in the folder (made with prepare.sh) and it joins the rotation; no code change needed.
-const MOMENT_MOOD = { holiday: 'holiday', newyear: 'celebration', baby: 'lullaby', wedding: 'slowdance', anniversary: 'slowdance', memory: 'reflective', getwell: 'everyday', missyou: 'everyday' }
+const MOMENT_MOOD = { holiday: 'holiday', newyear: 'celebration', baby: 'lullaby', wedding: 'slowdance', anniversary: 'slowdance', memory: 'reflective', blessing: 'reflective', getwell: 'everyday', missyou: 'everyday' }
 const THEME_MOOD = { postcard: 'celebration', confettipop: 'celebration', lockernote: 'beat', airmail: 'everyday', kraft: 'everyday', milestonegold: 'everyday', quietnote: 'reflective', pressedflower: 'reflective' }
 const VIBE_MOOD = { confetti: 'celebration', golden: 'everyday', hype: 'beat', softlight: 'reflective', candle: 'reflective' }
 function pickMusic(job, theme) {
   if (job.song && /^[a-z]+-[a-z0-9]+$/.test(job.song) && fs.existsSync(path.join(HERE, 'music', `${job.song}.mp3`))) return job.song
-  const mood = (job.moment === 'memory' || theme === 'pressedflower') ? 'reflective'
+  const mood = (job.moment === 'memory' || job.moment === 'blessing' || theme === 'pressedflower') ? 'reflective'
     : MOMENT_MOOD[job.moment] || THEME_MOOD[theme] || VIBE_MOOD[job.vibe] || 'everyday'
   const dir = path.join(HERE, 'music')
   const all = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^[a-z]+-[a-z0-9]+\.mp3$/.test(f)).sort() : []
@@ -173,15 +173,22 @@ const stripe = `drawbox=x=0:y=0:w=iw:h=10:color=${PINK}:t=fill`
 // Audio glue: every room sounds different, so each clip gets the same gentle treatment before it meets the others:
 //   rumble and hiss filtered out, light noise reduction (hum, fridge, traffic), one loudness, and soft 0.12 s / 0.18 s edges
 //   so room sound never snaps on or off between people. The music bed underneath covers what's left.
-async function normalizeClip(src, dst, { seconds, hasAudio, duration, sticker, speech = null }) {
+// soft: a Blessing reel breathes between people. Each clip fades up from the card's ivory paper and back down to it,
+// and the sound eases in and out, so one blessing settles before the next begins (about 0.8 s between people).
+const SOFT_PAPER = '0xF6F1E7'
+// soft: true for both edges, or { in, out } to pick (a wall of notes builds up, so it only fades at its first and last step)
+const softVideo = (out, soft = true) => (soft === true || soft.in ? `,fade=t=in:st=0:d=0.4:color=${SOFT_PAPER}` : '')
+  + (soft === true || soft.out ? `,fade=t=out:st=${Math.max(0, out - 0.45).toFixed(2)}:d=0.45:color=${SOFT_PAPER}` : '')
+async function normalizeClip(src, dst, { seconds, hasAudio, duration, sticker, speech = null, soft = false }) {
   const span = speech ? speech.end - speech.start : duration
   const out = Math.max(0.5, Math.min(span || seconds + 1, seconds + 1))
-  const glue = `highpass=f=80,lowpass=f=12000,afftdn=nr=10:nf=-40:tn=1,loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,afade=t=in:st=0:d=0.12,afade=t=out:st=${(out - 0.18).toFixed(2)}:d=0.18`
+  const [fin, fout] = soft ? [0.35, 0.45] : [0.12, 0.18]
+  const glue = `highpass=f=80,lowpass=f=12000,afftdn=nr=10:nf=-40:tn=1,loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,afade=t=in:st=0:d=${fin},afade=t=out:st=${(out - fout).toFixed(2)}:d=${fout}`
   // every message fills the vertical card edge to edge, like a story: a sideways video is trimmed at the sides
   // (centred) rather than shown small between bands, so a reel never mixes wide and tall people
   const vf = [
     `[0:v]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H}[base]`,
-    `[base][1:v]overlay=0:0,fps=${FPS},format=yuv420p[v]`,
+    `[base][1:v]overlay=0:0,fps=${FPS}${soft ? softVideo(out) : ''},format=yuv420p[v]`,
   ].join(';')
   const audioIn = hasAudio ? '[0:a]' : '[2:a]'
   const extra = hasAudio ? [] : ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo']
@@ -194,11 +201,11 @@ async function normalizeClip(src, dst, { seconds, hasAudio, duration, sticker, s
 }
 
 // A still card (title, written message, end card): painted as a PNG in churpie's fonts, held for a few seconds, silent.
-async function makeCard(dst, png, seconds) {
+async function makeCard(dst, png, seconds, soft = false) {
   await ffmpeg([
     '-loop', '1', '-framerate', String(FPS), '-i', png,
     '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo',
-    '-vf', `scale=${W}:${H},fps=${FPS},format=yuv420p`, '-t', String(seconds),
+    '-vf', `scale=${W}:${H},fps=${FPS}${soft ? softVideo(seconds, soft) : ''},format=yuv420p`, '-t', String(seconds),
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-tune', 'stillimage', '-c:a', 'aac', '-b:a', '128k', '-ar', '48000', '-ac', '2', '-movflags', '+faststart', dst,
   ])
 }
@@ -218,11 +225,11 @@ const dataUrl = (file) => {
 }
 
 // A note is never a frozen frame: it drifts in very slowly (about 4% over its time on screen).
-async function makeDrift(dst, png, seconds) {
+async function makeDrift(dst, png, seconds, soft = false) {
   const frames = Math.round(seconds * FPS)
   await ffmpeg([
     '-i', png, '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo',
-    '-filter_complex', `[0:v]scale=${W * 2}:${H * 2},zoompan=z='1+0.04*on/${frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=${W}x${H}:fps=${FPS},format=yuv420p[v]`,
+    '-filter_complex', `[0:v]scale=${W * 2}:${H * 2},zoompan=z='1+0.04*on/${frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=${W}x${H}:fps=${FPS}${soft ? softVideo(seconds) : ''},format=yuv420p[v]`,
     '-map', '[v]', '-map', '1:a', '-t', String(seconds),
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-c:a', 'aac', '-b:a', '128k', '-ar', '48000', '-ac', '2', '-movflags', '+faststart', dst,
   ])
@@ -318,7 +325,7 @@ export async function stitch(job, { fetchClip, outFile, wideFile = null, shortFi
       const { flags, speech } = await analyze(raw, info)
       await onFlags(clip.id, flags, info.duration)
       if (speech) log(`[${job.cardId}]   trimmed to ${speech.start}s-${speech.end}s of ${info.duration.toFixed(1)}s`)
-      await normalizeClip(raw, norm, { speech, seconds: job.clipSeconds, hasAudio: info.hasAudio, duration: info.duration, sticker: await painter.sticker(clip.name, clip.location, png(`sticker-${i}`)) })
+      await normalizeClip(raw, norm, { speech, seconds: job.clipSeconds, hasAudio: info.hasAudio, duration: info.duration, sticker: await painter.sticker(clip.name, clip.location, png(`sticker-${i}`)), soft: job.moment === 'blessing' })
       items.push({ clip, norm, flags })
       fs.rmSync(raw, { force: true })
     }
@@ -326,6 +333,7 @@ export async function stitch(job, { fetchClip, outFile, wideFile = null, shortFi
     // 3b. the host's order. A note is taped over a blur of the person before it (or after it, if it opens the reel);
     //     notes in a row become one "A few words for Rosa" moment, taped on one at a time, three to a screen.
     const memory = job.moment === 'memory'
+    const blessing = job.moment === 'blessing' // written blessings become hymnal pages, and every piece breathes in and out
     let k = 0, n = 0
     while (k < items.length) {
       const it = items[k]
@@ -334,10 +342,10 @@ export async function stitch(job, { fetchClip, outFile, wideFile = null, shortFi
       while (k < items.length && !items[k].norm) run.push(items[k++].clip)
       const before = [...items.slice(0, k - run.length)].reverse().find((x) => x.norm), after = items.slice(k).find((x) => x.norm)
       const bg = before ? await grabFrame(before.norm, png(`bg-${k}`).replace('.png', '.jpg'), true) : after ? await grabFrame(after.norm, png(`bg-${k}`).replace('.png', '.jpg'), false) : null
-      const look = { bg, theme }
+      const look = { bg, theme, blessing }
       if (run.length === 1) {
         const c = run[0], dst = path.join(tmp, `note-${++n}.mp4`)
-        await makeDrift(dst, await painter.note('one', { text: c.text, name: c.name, location: c.location, memory }, look, png(`note-${n}`)), readSeconds(c.text))
+        await makeDrift(dst, await painter.note('one', { text: c.text, name: c.name, location: c.location, memory, blessing }, look, png(`note-${n}`)), readSeconds(c.text), blessing)
         await push(dst, { kind: 'text', name: c.name, location: c.location, clipId: c.id })
         continue
       }
@@ -346,7 +354,7 @@ export async function stitch(job, { fetchClip, outFile, wideFile = null, shortFi
         for (let j = 0; j < group.length; j++) {
           const c = group[j], dst = path.join(tmp, `note-${++n}.mp4`)
           const shown = group.slice(0, j + 1).map((x) => ({ text: x.text, name: x.name, location: x.location }))
-          await makeCard(dst, await painter.note('wall', { notes: shown, first, memory }, look, png(`note-${n}`)), readSeconds(c.text))
+          await makeCard(dst, await painter.note('wall', { notes: shown, first, memory, blessing }, look, png(`note-${n}`)), readSeconds(c.text), blessing && { in: j === 0, out: j === group.length - 1 })
           await push(dst, { kind: 'text', name: c.name, location: c.location, clipId: c.id })
         }
       }
@@ -387,7 +395,7 @@ export async function stitch(job, { fetchClip, outFile, wideFile = null, shortFi
         await makeCover(cover, await painter.cover({ theme, design: job.design || null, moment: job.moment, first, headline: job.headline, host: job.hostName, n: job.clips.length, prompt: job.prompt, photo, next: still ? dataUrl(still) : null }, frames), coverSeconds(job.prompt))
       } catch (err) {
         log(`[${job.cardId}] cover failed, using the title card: ${err.message}`)
-        await makeCard(cover, await painter.card('title', { first, host: job.hostName, n: job.clips.length, prompt: job.prompt }, theme, png('title')), 4)
+        await makeCard(cover, await painter.card('title', { first, host: job.hostName, n: job.clips.length, prompt: job.prompt, blessing: job.moment === 'blessing' }, theme, png('title')), 4)
       }
       const { duration: cd } = await probe(cover)
       for (const m of manifest) { m.start = round(m.start + cd); m.end = round(m.end + cd) }

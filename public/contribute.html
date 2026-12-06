@@ -125,6 +125,16 @@
   .as-reel.playing .play { display: none; }
   .as-reel .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 14px 12px; background: linear-gradient(transparent, rgba(0,0,0,0.35)); color: #fff; font-size: 12px; font-weight: 600; z-index: 2; pointer-events: none; }
   .note .how { margin: 8px 0 0; font-size: 14px; font-weight: 600; color: var(--ink-faded); }
+  /* a blessing card: words someone can read aloud if they don't know what to say */
+  .words { background: var(--paper, #fff); border-radius: 18px; padding: 14px 16px; box-shadow: inset 0 0 0 1px var(--paper-dark); }
+  .words summary { cursor: pointer; font-weight: 700; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .words summary::-webkit-details-marker { display: none; }
+  .words summary small { display: block; font-weight: 500; color: var(--ink-faded); font-size: 13px; }
+  .words .list { display: grid; gap: 8px; margin-top: 12px; }
+  .words .pass { text-align: left; font: inherit; font-family: 'DM Serif Display', Georgia, serif; font-size: 17px; line-height: 1.4; color: var(--ink); background: transparent; border: 0; border-radius: 14px; padding: 12px 14px; box-shadow: inset 0 0 0 1px var(--paper-dark); cursor: pointer; min-height: 44px; }
+  .words .pass[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ink); }
+  .words .pass cite { display: block; margin-top: 6px; font-family: 'DM Sans', system-ui, sans-serif; font-style: normal; font-size: 12px; font-weight: 700; color: var(--ink-faded); }
+  .words .credit { margin: 10px 0 0; font-size: 12px; color: var(--ink-faded); }
 </style>
 </head>
 <body>
@@ -143,12 +153,17 @@
     <div class="tips" id="tips"></div>
   </div>
   <video id="introVid" class="hidden" playsinline controls style="width: 100%; border-radius: 16px"></video>
+  <details class="words hidden" id="words" open>
+    <summary><span>Words you can read<small>Not sure what to say? Tap one and it shows while you record.</small></span></summary>
+    <div class="list" id="wordsList" role="group" aria-label="Blessings you can read"></div>
+    <p class="credit">From the World English Bible, which is free for anyone to use.</p>
+  </details>
 
   <div class="steps" aria-label="Step 1 of 3: record"><span class="on" id="st1"></span><span id="st2"></span><span id="st3"></span></div>
 
   <!-- RECORD -->
   <details class="howto" id="howto">
-    <summary><span class="sum"><span>How to look great</span><small>4 quick tips, 10 seconds to read</small></span><span class="thumbs" aria-hidden="true"><img src="/tips/upright.jpg" alt=""><img src="/tips/sideways.jpg" alt=""><img src="/tips/light.jpg" alt=""><img src="/tips/lens.jpg" alt=""></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+    <summary><span class="sum"><span id="tipsTitle">How to look great</span><small>4 quick tips, 10 seconds to read</small></span><span class="thumbs" aria-hidden="true"><img src="/tips/upright.jpg" alt=""><img src="/tips/sideways.jpg" alt=""><img src="/tips/light.jpg" alt=""><img src="/tips/lens.jpg" alt=""></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
     <div class="tips" role="list">
       <div class="tip" role="listitem"><div class="shot"><img src="/tips/upright.jpg" alt="A woman filming upright, waving, filling the frame" loading="lazy"><span class="tag ok" aria-hidden="true">✓</span></div><strong>Hold your phone upright</strong><span>You'll fill the whole card, like a story.</span></div>
       <div class="tip" role="listitem"><div class="shot"><img src="/tips/sideways.jpg" alt="A couple filmed sideways, trimmed to fit an upright card so the edges are cut off" loading="lazy"><span class="tag no" aria-hidden="true">!</span></div><strong>Not sideways</strong><span>A sideways video gets trimmed at both sides to fit.</span></div>
@@ -159,6 +174,7 @@
   </details>
 
   <section id="record" class="stack">
+    <button type="button" class="rulebox hidden" id="writeFirst" style="text-align: left; width: 100%; font: inherit; font-size: 15px; line-height: 1.45; cursor: pointer; border: 0; min-height: 44px; padding: 12px 14px"><b>Rather not be on camera?</b> You can write your blessing instead. It goes in the video as a card with your name on it. <u>Write it instead</u></button>
     <div class="frame">
       <div class="video cam">
         <video id="cam" autoplay muted playsinline></video>
@@ -215,7 +231,7 @@
   <section id="write" class="stack hidden">
     <form class="card stack" id="writeForm">
       <h2>Write it instead</h2>
-      <p class="muted">It shows up in the reel as a postcard with your name on it. Up to 280 characters.</p>
+      <p class="muted" id="writeNote">It shows up in the reel as a postcard with your name on it. Up to 280 characters.</p>
       <label class="field">Your message<textarea name="text" required maxlength="280"></textarea></label>
       <label class="field"><span>Your name <span class="eg">· like Grandma J</span></span><input type="text" name="name" required maxlength="40" autocapitalize="words"></label>
       <label class="field"><span>Where you are <span class="eg">· optional, like Phoenix, AZ</span></span><input type="text" name="location" maxlength="40" autocapitalize="words"></label>
@@ -340,9 +356,33 @@ $('#who').innerHTML = `<b>${escapeHtml(hostFirst)}</b> asks you`
 // one plain instruction, so nobody wonders who they're talking to
 $('#howTo').textContent = card.moment === 'memory'
   ? `Answer in your own words, like you're talking with ${hostFirst}. ${LIMIT} seconds.`
-  : `Answer it to ${first}, like they're right in front of you. ${LIMIT} seconds.`
+  : card.moment === 'blessing'
+    ? `Speak it to ${first}, like you're praying beside them. ${LIMIT} seconds. Your own words are enough.`
+    : `Answer it to ${first}, like they're right in front of you. ${LIMIT} seconds.`
 $('#promptText').textContent = card.prompt
 $('#tele').textContent = `“${card.prompt}”`
+// a blessing card offers words to read aloud (src/catalog.js, moment 'blessing'). Tapping one puts it in the
+// prompt shown while recording; tapping it again goes back to the host's question.
+if (card.moment === 'blessing') {
+  api('/api/catalog').then(({ moments }) => {
+    const words = moments.find((m) => m.id === 'blessing')?.words || []
+    if (!words.length) return
+    $('#wordsList').innerHTML = words.map((w, i) => `<button type="button" class="pass" data-i="${i}" aria-pressed="false">${escapeHtml(w.text)}<cite>${escapeHtml(w.ref)}</cite></button>`).join('')
+    $('#words').classList.remove('hidden')
+    $('#wordsList').addEventListener('click', (e) => {
+      const b = e.target.closest('.pass'); if (!b) return
+      const on = b.getAttribute('aria-pressed') !== 'true'
+      $$('#wordsList .pass').forEach((x) => x.setAttribute('aria-pressed', 'false'))
+      b.setAttribute('aria-pressed', String(on))
+      $('#tele').textContent = on ? words[b.dataset.i].text : `“${card.prompt}”`
+    })
+  }).catch(() => {}) // without the list, the card still works: they answer the question in their own words
+  // writing is as welcome as recording on a blessing, so it's offered up front, not tucked beside the record button
+  $('#writeFirst').classList.remove('hidden')
+  $('#writeFirst').onclick = () => $('#writeBtn')?.click()
+  $('#writeNote').textContent = 'It goes in the video as a card with your name on it. Up to 280 characters.'
+  $('#tipsTitle').textContent = 'Tips for recording'
+}
 $('#tips').innerHTML = [card.tone ? `<span class="tone">${escapeHtml(TONE[card.tone] || card.tone)}</span>` : '', ...(card.rules || []).map((r) => `<span>${escapeHtml(r)}</span>`), `<span>${LIMIT} seconds</span>`].join('')
 if (card.hasIntro) {
   $('#hearBtn').classList.remove('hidden'); $('#hearBtn').lastChild.textContent = `Hear ${hostFirst}`

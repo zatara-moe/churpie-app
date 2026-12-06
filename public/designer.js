@@ -7,21 +7,21 @@ import { escapeHtml as esc } from '/app.js'
 
 // keep in step with src/catalog.js looksFor / songsFor and stitcher/stitch.js pickMusic
 export function looksFor(vibes, moment) {
-  if (moment === 'memory') return vibes.filter((v) => v.moments.includes('memory'))
+  if (moment === 'memory' || moment === 'blessing') return vibes.filter((v) => v.moments.includes(moment))
   const suited = vibes.filter((v) => v.moments.includes(moment))
   return [...suited, ...vibes.filter((v) => v.id !== 'pressedflower' && !suited.includes(v))]
 }
-export function songsFor(songs, moment) { return moment === 'memory' ? songs.filter((s) => ['reflective', 'everyday', 'slowdance'].includes(s.mood)) : songs }
-const MOMENT_MOOD = { holiday: 'holiday', newyear: 'celebration', baby: 'lullaby', wedding: 'slowdance', anniversary: 'slowdance', memory: 'reflective', getwell: 'everyday', missyou: 'everyday' }
+export function songsFor(songs, moment) { return moment === 'blessing' ? songs.filter((s) => s.mood === 'reflective') : moment === 'memory' ? songs.filter((s) => ['reflective', 'everyday', 'slowdance'].includes(s.mood)) : songs }
+const MOMENT_MOOD = { holiday: 'holiday', newyear: 'celebration', baby: 'lullaby', wedding: 'slowdance', anniversary: 'slowdance', memory: 'reflective', blessing: 'reflective', getwell: 'everyday', missyou: 'everyday' }
 const THEME_MOOD = { postcard: 'celebration', confettipop: 'celebration', lockernote: 'beat', airmail: 'everyday', kraft: 'everyday', milestonegold: 'everyday', quietnote: 'reflective', pressedflower: 'reflective' }
-export const autoMood = (moment, vibe) => (moment === 'memory' || vibe === 'pressedflower') ? 'reflective' : MOMENT_MOOD[moment] || THEME_MOOD[vibe] || 'everyday'
+export const autoMood = (moment, vibe) => (moment === 'memory' || moment === 'blessing' || vibe === 'pressedflower') ? 'reflective' : MOMENT_MOOD[moment] || THEME_MOOD[vibe] || 'everyday'
 
 // first lines people reach for, by occasion and season (one tap fills the box)
 export function quickLines(moment, now = new Date()) {
   const m = now.getMonth(), d = now.getDate()
   const season = m === 10 && d >= 10 || m === 11 || (m === 0 && d <= 6)
   const out = [HEADLINES[moment]].filter(Boolean)
-  if (season && moment !== 'memory') {
+  if (season && moment !== 'memory' && moment !== 'blessing') {
     if (moment === 'birthday') out.push('Merry Christmas & happy birthday,')
     out.push('Merry Christmas,', 'Happy holidays,', 'Happy Hanukkah,')
     if (m === 11 && d >= 20 || m === 0) out.push('Happy New Year,')
@@ -106,7 +106,7 @@ export function mountDesigner(root, { catalog, value, data, photo = null, onChan
     </div></div>`
   const $ = (s) => root.querySelector(s)
   const frame = $('iframe')
-  const memorial = () => data().moment === 'memory'
+  const memorial = () => data().moment === 'memory' || data().moment === 'blessing' // the quiet moments: no loud pieces, nothing falling
   const current = () => value.design ? cleanDesign(value.design) : { ...(PRESETS[value.vibe] || PRESETS.postcard) }
   const quiet = (list) => (memorial() ? list.filter((o) => !o.loud) : list)
 
@@ -142,7 +142,7 @@ export function mountDesigner(root, { catalog, value, data, photo = null, onChan
       note = `Up to ${O.maxDecor}. They sit around the edges, never over the name.`
     } else if (tool === 'fall') {
       html = (memorial() ? O.falls.filter((f) => f.id === 'none') : O.falls).map((x) => `<button type="button" class="dz-chip" data-set="fall" data-v="${x.id}" aria-pressed="${d.fall === x.id}">${esc(x.label)}</button>`).join('')
-      if (memorial()) note = 'A memorial card stays still.'
+      if (memorial()) note = data().moment === 'blessing' ? 'A blessing stays still.' : 'A memorial card stays still.'
     } else if (tool === 'type') {
       html = quiet(O.types).map((x) => `<button type="button" class="dz-chip font" data-set="type" data-v="${x.id}" aria-pressed="${d.type === x.id}" style="font-family:${x.font}" title="${esc(x.label)}">${esc(x.label)}</button>`).join('')
     } else if (tool === 'accent') {

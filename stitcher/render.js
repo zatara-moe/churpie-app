@@ -24,7 +24,7 @@ export const WINDOWS = {
 
 const MOMENT_LINE = {
   birthday: (c) => c.age ? `turning ${c.age}` : 'happy birthday', congrats: () => 'you did it', thankyou: () => 'with thanks', getwell: () => 'get well soon',
-  missyou: () => 'we miss you', memory: () => 'in memory', team: () => 'from the team', brand: () => 'from all of us',
+  missyou: () => 'we miss you', memory: () => 'in memory', blessing: () => 'a blessing', team: () => 'from the team', brand: () => 'from all of us',
   welcome: () => 'welcome home', retirement: () => 'happy retirement',
   holiday: () => 'happy holidays', newyear: () => 'happy new year', baby: () => 'welcome to the world', anniversary: () => 'happy anniversary', wedding: () => 'congratulations',
 }
@@ -68,7 +68,7 @@ export async function renderFrames(job, outDir) {
 // ── Painter: every piece of text in the reel (title card, written messages, end card, name stickers) is HTML painted to a PNG
 // in churpie's real fonts. FFmpeg only composites video, so the stitcher never depends on FFmpeg's text features
 // (the bundled ffmpeg-static builds don't include them).
-const FONTS = '<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,500;9..40,700&family=DM+Serif+Display:ital@0;1&family=Caveat:wght@500;700&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">'
+const FONTS = '<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,500;9..40,700&family=DM+Serif+Display:ital@0;1&family=Caveat:wght@500;700&family=Courier+Prime:wght@400;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">'
 const THEME = {
   postcard: ['#F5F0E8', '#1A1410'], airmail: ['#F7F3EA', '#1A1410'], quietnote: ['#F3EFE6', '#1A1410'], kraft: ['#E4D3B4', '#2B2116'],
   confettipop: ['#FFF8EE', '#1A1410'], lockernote: ['#FBFBF9', '#1A1410'], milestonegold: ['#15120F', '#F3E3BF'], pressedflower: ['#F6F2EA', '#2E2A24'],
@@ -93,7 +93,9 @@ function cardHtml(theme, inner) {
   </style></head><body><div class="stripe"></div><div class="in">${inner}</div></body></html>`
 }
 export const CARDS = {
-  title: (j) => `<div class="eye">a card for</div><div class="big">${e(j.first)}</div><div class="eye" style="margin-top:30px">${e(j.host)} asked ${j.n} ${j.n === 1 ? 'person' : 'people'}</div><div class="hand">“${e(j.prompt)}”</div>`,
+  title: (j) => j.blessing
+    ? `<div class="eye">a blessing for</div><div class="big">${e(j.first)}</div><div class="hand" style="margin-top:30px">These blessings were gathered for you.</div><div class="eye">from ${e(j.host)} and everyone praying for you</div>`
+    : `<div class="eye">a card for</div><div class="big">${e(j.first)}</div><div class="eye" style="margin-top:30px">${e(j.host)} asked ${j.n} ${j.n === 1 ? 'person' : 'people'}</div><div class="hand">“${e(j.prompt)}”</div>`,
   text: (j) => `<div class="msg">“${e(j.text)}”</div><div class="sig">— ${e(j.name)}${j.location ? `, ${e(j.location)}` : ''}</div>`,
   end: (j) => j.memory
     ? `<div class="num">${j.n} ${j.n === 1 ? 'person' : 'people'}</div><div class="it">remembered ${e(j.first)}.</div><div class="hand" style="margin-top:34px;font-size:50px;opacity:0.8">with love, always.</div></div><div class="mark">churpie<b>.</b><span class="url">churpie.me</span>`
@@ -118,7 +120,18 @@ function bgCss(bg, theme) {
   const [paper] = THEME[theme] || THEME.postcard
   return `background: ${paper};`
 }
-function noteHtml(inner, { bg, theme }) {
+// a Blessing card's written blessings: a page from the same hymnal as the cover (ivory, a fine gold double rule,
+// the serif in italic, the name signed underneath). No tape, no heart, no pink stripe.
+const HYMNAL_NOTE_CSS = `
+    .note.hy { background: #F6F1E7 !important; border-radius: 4px; background-image: none; box-shadow: 0 22px 50px rgba(0,0,0,0.28); }
+    .note.hy::before { content: ''; position: absolute; inset: 16px; border: 2px solid rgba(140,106,36,0.55); pointer-events: none; }
+    .note.hy::after { content: ''; position: absolute; inset: 26px; border: 1px solid rgba(140,106,36,0.4); pointer-events: none; }
+    .hy .m { font-family: 'Crimson Text', 'Lora', serif !important; font-style: italic; color: #2E2A24 !important; }
+    .hy .sig { font-family: 'Caveat', cursive; color: #2E2A24 !important; text-align: center; }
+    .hy .tape, .hy .heart { display: none; }
+    .hy-eye { position: absolute; left: 0; right: 0; bottom: 120px; text-align: center; color: #fff; font-family: 'Crimson Text', serif; font-style: italic; font-size: 34px; text-shadow: 0 2px 8px rgba(0,0,0,0.45); }
+    .top.hy-top { font-family: 'Crimson Text', serif; font-style: italic; font-weight: 400; }`
+function noteHtml(inner, { bg, theme, blessing = false }) {
   return `<!doctype html><html><head><meta charset="utf-8">${FONTS}<style>
     * { box-sizing: border-box; margin: 0; }
     body { width: 720px; height: 1280px; position: relative; overflow: hidden; font-family: 'DM Sans', sans-serif; background: #1A1410; }
@@ -140,6 +153,8 @@ function noteHtml(inner, { bg, theme }) {
     .wall { padding: 44px 40px 28px; }
     .wall .m { font-family: 'Caveat', cursive; font-weight: 500; font-size: 48px; line-height: 1.05; color: #1A1410; overflow-wrap: anywhere; }
     .wall .sig { font-size: 38px; margin-top: 6px; }
+    ${blessing ? HYMNAL_NOTE_CSS : ''}
+    ${blessing && !bg ? '.bg { background: #EFE8DA; filter: none; transform: none; } .wash { display: none; } .hy-eye, .top { color: #2E2A24 !important; text-shadow: none !important; }' : ''}
   </style></head><body><div class="bg"></div><div class="wash"></div>${inner}</body></html>`
 }
 // longer notes get a smaller hand, so every note fits the paper
@@ -147,15 +162,15 @@ const noteSize = (t) => { const n = String(t).length; return n < 60 ? 72 : n < 1
 const wallSize = (t) => { const n = String(t).length; return n < 70 ? 48 : n < 130 ? 40 : 34 }
 export const NOTES = {
   one: (j) => `<div class="s"><span class="n">${e(j.name)}</span>${j.location ? `<span class="l">${e(j.location)}</span>` : ''}</div>
-    <div class="note one" style="background-color: ${PAPERS[0]}; transform: translateY(-46%) rotate(-2deg)"><span class="tape" style="background: ${TAPES[0]}; transform: rotate(3deg)"></span>
+    <div class="note one${j.blessing ? ' hy' : ''}" style="background-color: ${PAPERS[0]}; transform: translateY(-46%) rotate(${j.blessing ? 0 : -2}deg)"><span class="tape" style="background: ${TAPES[0]}; transform: rotate(3deg)"></span>
       <div class="m" style="font-size: ${noteSize(j.text)}px; line-height: ${Math.round(noteSize(j.text) * 0.98)}px">${e(j.text)}</div><div class="sig">— ${e(j.name)}</div><div class="heart">&#9829;</div></div>
-    <div class="hint">${j.memory ? 'wrote this' : 'wrote this for you'}</div>`,
+    ${j.blessing ? `<div class="hy-eye">a blessing from ${e(j.name)}</div>` : `<div class="hint">${j.memory ? 'wrote this' : 'wrote this for you'}</div>`}`,
   // notes: the ones taped on so far (1 to 3); each new one lands below the last
   wall: (j) => {
     const tops = j.notes.length === 1 ? [500] : j.notes.length === 2 ? [380, 730] : [320, 610, 900]
     const turns = [-3, 2.5, -1.5]
-    return `<div class="top">${j.memory ? 'A few words about' : 'A few words for'} ${e(j.first)}</div>` + j.notes.map((x, i) =>
-      `<div class="note wall" style="top: ${tops[i]}px; background-color: ${PAPERS[i % 3]}; transform: rotate(${turns[i % 3]}deg)"><span class="tape" style="background: ${TAPES[(i + 1) % 3]}; width: 120px; height: 34px; margin-left: -60px; top: -16px"></span>
+    return `<div class="top${j.blessing ? ' hy-top' : ''}">${j.blessing ? 'Blessings for' : j.memory ? 'A few words about' : 'A few words for'} ${e(j.first)}</div>` + j.notes.map((x, i) =>
+      `<div class="note wall${j.blessing ? ' hy' : ''}" style="top: ${tops[i]}px; background-color: ${PAPERS[i % 3]}; transform: rotate(${j.blessing ? 0 : turns[i % 3]}deg)"><span class="tape" style="background: ${TAPES[(i + 1) % 3]}; width: 120px; height: 34px; margin-left: -60px; top: -16px"></span>
         <div class="m" style="font-size: ${wallSize(x.text)}px">${e(x.text)}</div><div class="sig">— ${e(x.name)}${x.location ? `, ${e(x.location)}` : ''}</div></div>`).join('')
   },
 }
@@ -219,8 +234,10 @@ function ogHtml(o, coverB64) {
   const first = e(c.first || 'them'), host = e(c.host || 'Someone')
   const t = o.mode === 'watch'
     ? memory ? { eye: 'In memory', big: first, line: `${n} ${n === 1 ? 'person' : 'people'} shared what they remember.`, cta: 'Watch it' }
+      : c.moment === 'blessing' ? { eye: 'A blessing for you', big: `${first},`, line: `${n} ${n === 1 ? 'person' : 'people'} prayed for you.`, cta: 'Open it' }
       : { eye: 'A video card for you', big: `${first},`, line: `${n} ${n === 1 ? 'person' : 'people'} made you something.`, cta: 'Open it' }
     : memory ? { eye: 'Remembering', big: first, line: `${host} is gathering memories of ${first}.`, cta: `Add yours · ${Number(c.clipSeconds) || 15} seconds` }
+      : c.moment === 'blessing' ? { eye: 'A blessing', big: `For ${first}`, line: `${host} is gathering blessings and prayers for ${first}.`, cta: `Add yours · ${Number(c.clipSeconds) || 15} seconds` }
       : { eye: 'A surprise video card', big: `For ${first}`, line: `${host} is gathering everyone who loves ${first}. Shh, it's a surprise.`, cta: `Add your ${Number(c.clipSeconds) || 15} seconds` }
   const size = t.big.length <= 10 ? 92 : t.big.length <= 16 ? 74 : 58
   return `<!doctype html><html><head><meta charset="utf-8">${FONTS}<style>
@@ -254,3 +271,6 @@ export async function renderOg(o) {
     return await page.screenshot({ type: 'png' })
   } finally { await browser.close() }
 }
+
+// for previews and tests: the HTML a still card or a note is painted from
+export { cardHtml, noteHtml }
