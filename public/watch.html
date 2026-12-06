@@ -159,7 +159,10 @@ const token = location.pathname.split('/')[2]
 // opened from the admin page (?peek=<pass>): a preview that is never counted as the recipient opening it
 const peekPass = new URLSearchParams(location.search).get('peek')
 const guestPass = !peekPass && new URLSearchParams(location.search).get('guest') === '1'
-const data = await api(`/api/watch/${token}${peekPass ? `?peek=${encodeURIComponent(peekPass)}` : guestPass ? '?guest=1' : ''}`).catch((e) => { $('#envelope').classList.add('hidden'); $('#notReady').classList.remove('hidden'); $('#notReadyBody').innerHTML = `<h2>${escapeHtml(e.message)}</h2>`; throw e })
+// the browser that has this card's board is the host checking their link: shown as normal, never counted as opened
+let selfPass = false
+try { selfPass = !peekPass && !guestPass && !!localStorage.getItem(`churpie:hostOf:${token}`) } catch {}
+const data = await api(`/api/watch/${token}${peekPass ? `?peek=${encodeURIComponent(peekPass)}` : guestPass ? '?guest=1' : selfPass ? '?self=1' : ''}`).catch((e) => { $('#envelope').classList.add('hidden'); $('#notReady').classList.remove('hidden'); $('#notReadyBody').innerHTML = `<h2>${escapeHtml(e.message)}</h2>`; throw e })
 const { card, people, manifest } = data
 // peek: an admin preview, or (guest) someone who added a message watching from their email. Neither is the person
 // the reel is for, so nothing they do is counted, and the love and thank-you buttons aren't theirs to press.
@@ -296,6 +299,11 @@ function segmentAt(t) {
   const i = manifest.findIndex((m) => t >= m.start && t < m.end)
   return i < 0 ? manifest.length - 1 : i
 }
+// how far the person got: half way and the end, once each (never for an admin, a guest, or the host's own browser)
+const reached = new Set()
+const reach = (type) => { if (peek || selfPass || reached.has(type)) return; reached.add(type); api(`/api/watch/${token}/event`, { method: 'POST', body: { type } }).catch(() => {}) }
+vid.addEventListener('timeupdate', () => { if (vid.duration && vid.currentTime / vid.duration >= 0.5) reach('halfway') })
+vid.addEventListener('ended', () => reach('finished'))
 vid.addEventListener('timeupdate', () => {
   if (!manifest) return
   const i = segmentAt(vid.currentTime); const m = manifest[i]

@@ -82,6 +82,15 @@ The stitcher is the only piece that isn't a Cloudflare page. It needs FFmpeg, so
 - **Bot check on making cards and sending messages:** Cloudflare Turnstile, free. The site key lives in `wrangler.toml`. Double-click `BOTCHECK-MAC.command`: it asks for the name of the Worker that serves churpie.me and the widget's secret key, checks both, and stores the secret on that Worker.
 - **Nunito in the reel text:** download the font (see `stitcher/fonts/README.md`) and rebuild the container. Until then the reel uses DejaVu, which is fine.
 
+## The admin page (churpie.me/admin)
+
+Sign in with Google. Only addresses in the `ADMIN_EMAILS` secret get in (comma-separated). Everything below is optional:
+
+- [ ] `npx wrangler secret put ADMIN_SESSION_SECRET` — any long random string. Keeps you signed in for 12 hours instead of 1 (without it, the admin page falls back to `STITCH_TOKEN`). `ADMIN_SESSION_HOURS` changes the 12.
+- [ ] `SUPPORT_EMAIL` (a var in `wrangler.toml`, or a secret) — where a host's reply to a nudge email goes, e.g. `hello@churpie.me`.
+- [ ] `INTERNAL_EMAILS` / `INTERNAL_DOMAINS` — your own test addresses or whole domains (e.g. `churpie.me`), left out of the numbers. Admin addresses are always left out.
+- [ ] `ADMIN_TZ` — the time zone for the Monday digest email (default `America/Los_Angeles`). The digest goes to every admin on Monday; "Send me this week's digest" on the admin page sends one to just you.
+
 ## Test, then ship
 
 churpie.me is built by Cloudflare from GitHub: it updates when you **push** in GitHub Desktop. (`npm run deploy` only updates the Worker named in `wrangler.toml`, at its workers.dev address. The Worker that has churpie.me and www.churpie.me is named `churpie-app`; both Workers use the same database.)

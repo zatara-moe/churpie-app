@@ -10,261 +10,1101 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,500;9..40,600;9..40,700&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css">
 <style>
-  main.admin { max-width: 1180px; margin: 0 auto; padding: 20px 16px 60px; }
-  .abar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-  .abar h1 { margin: 0; font: italic 30px 'DM Serif Display', Georgia, serif; }
-  .abar h1 span { color: #D4266A; }
-  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
-  .tabs button { border: 0; background: #fff; border-radius: 999px; padding: 9px 16px; font: 600 14px 'DM Sans', sans-serif; cursor: pointer; color: #1A1410; }
-  .tabs button.on { background: #1A1410; color: #fff; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin-bottom: 18px; }
-  .tile { background: #fff; border-radius: 16px; padding: 14px 16px; }
-  .tile b { display: block; font: 30px 'DM Serif Display', Georgia, serif; line-height: 1.1; }
-  .tile small { color: #7A6E5C; font-weight: 600; font-size: 12px; }
-  .tile.warn { background: #FDE7EF; }
-  .panel { background: #fff; border-radius: 18px; padding: 16px; margin-bottom: 16px; overflow-x: auto; }
-  .panel h2 { margin: 0 0 10px; font-size: 18px; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th { text-align: left; font-size: 12px; color: #7A6E5C; font-weight: 700; padding: 6px 8px; border-bottom: 1px solid #EDE6DA; white-space: nowrap; }
-  td { padding: 8px; border-bottom: 1px solid #F3EEE5; vertical-align: top; }
-  tr.click { cursor: pointer; } tr.click:hover td { background: #FBF8F3; }
-  .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #F1ECE3; color: #1A1410; white-space: nowrap; }
-  .pill.bounced, .pill.failed, .pill.spam { background: #FDE7EF; color: #B01E58; }
-  .pill.waiting, .pill.queued, .pill.stitching { background: #FFF1D6; color: #8A5A00; }
-  .pill.google, .pill.confirmed, .pill.ready, .pill.sent { background: #E6F7F9; color: #0B6C78; }
-  .pill.hidden { background: #EEE; color: #555; }
-  .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-  .filters input, .filters select, .fix input { border: 1px solid #E2D9CB; border-radius: 12px; padding: 9px 12px; font: 15px 'DM Sans', sans-serif; background: #fff; }
-  .filters input { flex: 1; min-width: 200px; }
-  .bars { display: flex; align-items: flex-end; gap: 4px; height: 90px; }
-  .bars div { flex: 1; background: #22B8C8; border-radius: 6px 6px 0 0; min-height: 2px; position: relative; }
-  .bars div span { position: absolute; top: -18px; left: 0; right: 0; text-align: center; font-size: 11px; font-weight: 700; }
-  .fun { display: grid; grid-template-columns: 150px 1fr 150px; gap: 6px 12px; align-items: center; font-size: 14px; }
-  .fun .track { background: #F3EEE5; border-radius: 6px; height: 18px; overflow: hidden; } .fun .track i { display: block; height: 100%; background: #D4266A; border-radius: 6px; min-width: 2px; }
-  .fun .num { text-align: right; white-space: nowrap; } .fun .num b { font-weight: 700; }
-  @media (max-width: 560px) { .fun { grid-template-columns: 110px 1fr 110px; font-size: 13px; } }
-  .bars-x { display: flex; gap: 4px; font-size: 10px; color: #7A6E5C; margin-top: 4px; } .bars-x span { flex: 1; text-align: center; }
+  /* churpie admin. One system:
+     type  11 axis · 13 secondary · 15 body · 18 titles · 26 figures · 36 headline figures
+     round 20 panels · 12 inside panels · 999 pills
+     color cyan = numbers and charts; pink = needs you; amber = soon; green = good news. Nothing else is colored. */
+  :root {
+    --t-xs: 11px; --t-s: 13px; --t-m: 15px; --t-l: 18px; --t-xl: 26px; --t-xxl: 36px;
+    --r-lg: 20px; --r-md: 12px;
+    --line: #EDE6DA; --line-2: #F3EEE5; --soft: #FBF8F3; --muted: #6E6250;
+    --data: #22B8C8; --data-ink: #0B6C78; --good-bg: #DDF1E3; --good: #1E6B33;
+    --gap: 16px;
+  }
+  body { background: var(--paper); font-size: var(--t-m); }
+  .num, .big, .n, td.n, .fig { font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: 3px solid var(--data); outline-offset: 2px; border-radius: 6px; }
+  .shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
+  .shell .btn, .drawer .btn, .modal .btn { width: auto; min-height: 40px; font-size: var(--t-s); padding: 0 16px; }
+  .shell .btn.primary, .drawer .btn.primary, .modal .btn.primary { min-height: 40px; font-size: var(--t-s); }
+  .filters input, .filters select, .fix input { width: auto; }
+  button { font-family: inherit; }
+
+  /* sidebar */
+  .side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 4px; padding: 22px 14px; border-right: 1px solid var(--line); background: #FFFDF9; min-width: 0; }
+  .side .brand { font: italic var(--t-xl) 'DM Serif Display', Georgia, serif; padding: 0 10px 18px; color: var(--ink); text-decoration: none; }
+  .side .brand b { color: var(--pink); font-weight: 400; } .side .brand small { font: 600 var(--t-s) 'DM Sans', sans-serif; font-style: normal; color: var(--muted); margin-left: 4px; }
+  .nav { display: flex; flex-direction: column; gap: 2px; }
+  .nav .grp { font: 700 var(--t-xs) 'DM Sans', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 14px 10px 6px; }
+  .nav button { display: flex; align-items: center; gap: 10px; border: 0; background: transparent; border-radius: var(--r-md); padding: 9px 10px; font: 600 var(--t-m) 'DM Sans', sans-serif; color: var(--ink-faded); cursor: pointer; text-align: left; }
+  .nav button svg { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .nav button:hover { background: var(--soft); color: var(--ink); }
+  .nav button.on { background: var(--ink); color: #fff; }
+  .nav .count { margin-left: auto; min-width: 22px; padding: 1px 7px; border-radius: 999px; font-size: var(--t-xs); font-weight: 700; background: var(--pink); color: #fff; text-align: center; font-variant-numeric: tabular-nums; }
+  .nav .count:empty { display: none; }
+  .side .me { margin-top: auto; padding: 12px 10px 0; border-top: 1px solid var(--line); font-size: var(--t-s); color: var(--muted); word-break: break-all; }
+  .side .me button { border: 0; background: none; padding: 4px 0 0; font: 600 var(--t-s) 'DM Sans', sans-serif; color: var(--ink-faded); cursor: pointer; text-decoration: underline; }
+
+  .main { min-width: 0; padding: 20px 28px 60px; }
+  .page { max-width: 1240px; margin: 0 auto; }
+
+  /* header */
+  .hero { border-radius: var(--r-lg); padding: 22px 24px; margin-bottom: var(--gap);
+    background: radial-gradient(120% 140% at 100% 0%, #F7C6D9 0%, rgba(247,198,217,0) 55%), radial-gradient(90% 120% at 0% 100%, #BDE6EA 0%, rgba(189,230,234,0) 60%), #FFF7EE; }
+  .hero-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+  .hero .hi { font-size: var(--t-s); font-weight: 600; color: var(--ink-faded); }
+  .hero h1 { margin: 2px 0 6px; font: var(--t-xxl)/1.1 'DM Serif Display', Georgia, serif; }
+  .hero .sum { font-size: var(--t-m); color: var(--ink-faded); margin: 0; } .hero .sum b { color: var(--ink); } .hero .sum .urgent { color: var(--pink-deep); }
+  .range { display: inline-flex; background: rgba(255,255,255,.8); border-radius: 999px; padding: 4px; gap: 2px; box-shadow: inset 0 0 0 1px rgba(26,20,16,.08); }
+  .range button { border: 0; background: transparent; border-radius: 999px; padding: 7px 13px; font: 600 var(--t-s) 'DM Sans', sans-serif; color: var(--ink-faded); cursor: pointer; white-space: nowrap; }
+  .range button.on { background: var(--ink); color: #fff; }
+  .updated { display: flex; align-items: center; gap: 8px; justify-content: flex-end; margin-top: 8px; font-size: var(--t-s); color: var(--muted); }
+  .updated button { border: 0; background: rgba(255,255,255,.8); border-radius: 999px; padding: 4px 11px; font: 600 var(--t-s) 'DM Sans', sans-serif; cursor: pointer; color: var(--ink-faded); }
+  .pagehead { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 var(--gap); }
+  .pagehead h1 { margin: 0; font: var(--t-xxl) 'DM Serif Display', Georgia, serif; }
+
+  /* panels */
+  .box { background: #fff; border-radius: var(--r-lg); padding: 18px; box-shadow: 0 1px 2px rgba(26,20,16,.05); min-width: 0; }
+  .stack > * + * { margin-top: var(--gap); }
+  .boxhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 4px 12px; flex-wrap: wrap; margin-bottom: 14px; } .boxhead > div { min-width: 0; flex: 1 1 auto; } .boxhead > .info { margin-left: auto; order: 2; } .boxhead:has(> .info) { flex-wrap: nowrap; }
+  .boxhead h2 { margin: 0; font-size: var(--t-l); font-weight: 700; line-height: 1.25; }
+  .boxhead .sub { display: block; font-size: var(--t-s); color: var(--muted); font-weight: 600; margin-top: 2px; }
+  .kind { display: inline-block; font-size: var(--t-xs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; margin-right: 6px; vertical-align: 1px; }
+  .kind.act { background: var(--cyan-pale); color: var(--data-ink); } .kind.coh { background: #EFE9FB; color: #4B3A86; }
+  .info { border: 0; background: var(--soft); color: var(--muted); width: 22px; height: 22px; border-radius: 50%; font: 700 var(--t-s) 'DM Sans', sans-serif; cursor: help; flex: none; }
+  .grid { display: grid; gap: var(--gap); }
+  .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .split { grid-template-columns: minmax(0, 1.75fr) minmax(320px, 1fr); }
+  .split > .box { display: flex; flex-direction: column; height: 420px; }
+  .note { color: var(--muted); font-size: var(--t-s); margin: 12px 0 0; line-height: 1.45; }
+  .empty { color: var(--muted); font-size: var(--t-m); margin: 4px 0; }
+
+  /* headline figures */
+  .kpi { display: flex; flex-direction: column; gap: 6px; text-align: left; border: 0; font: inherit; color: inherit; cursor: pointer; }
+  .kpi:hover { box-shadow: 0 0 0 2px var(--line), 0 6px 18px rgba(26,20,16,.06); }
+  .kpi.on { box-shadow: 0 0 0 2px var(--data); }
+  .kpi .lbl { display: flex; align-items: center; gap: 8px; font-size: var(--t-s); font-weight: 700; color: var(--ink-faded); }
+  .kpi .lbl i { width: 28px; height: 28px; border-radius: 9px; background: var(--cyan-pale); display: grid; place-items: center; }
+  .kpi .lbl svg { width: 16px; height: 16px; stroke: var(--data-ink); fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .kpi .big { font: var(--t-xxl)/1.05 'DM Serif Display', Georgia, serif; }
+  .kpi .spark { display: block; width: 100%; height: 36px; }
+  .chg { display: flex; align-items: center; gap: 6px; font-size: var(--t-s); font-weight: 600; color: var(--muted); min-height: 22px; }
+  .chg { flex-wrap: wrap; row-gap: 2px; } .chg b { white-space: nowrap; display: inline-block; padding: 1px 8px; border-radius: 999px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .chg.up b { background: var(--good-bg); color: var(--good); } .chg.down b { background: var(--pink-pale); color: var(--pink-deep); } .chg.flat b { background: #F1ECE3; color: var(--ink-faded); }
+
+  /* where cards are */
+  .pipe { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .stackbar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; gap: 2px; margin-bottom: 12px; background: #fff; }
+  .stackbar i { display: block; height: 100%; background: var(--data); min-width: 2px; } .stackbar i:nth-child(2) { opacity: .8 } .stackbar i:nth-child(3) { opacity: .6 } .stackbar i:nth-child(4) { background: var(--data-ink); } .stackbar i.bad { background: var(--pink); }
+  .step { border: 0; text-align: left; background: var(--soft); border-radius: var(--r-md); padding: 12px 14px; cursor: pointer; font: inherit; color: inherit; }
+  .step:hover { background: var(--line-2); }
+  .step .fig { font: var(--t-xl)/1.1 'DM Serif Display', Georgia, serif; } .step .t { font-size: var(--t-s); font-weight: 700; margin-top: 2px; } .step .d { font-size: var(--t-s); color: var(--muted); }
+  .step.alert { background: var(--pink-pale); } .step.alert .t { color: var(--pink-deep); }
+
+  /* segmented control, chips */
+  .seg { display: inline-flex; background: var(--soft); border-radius: 999px; padding: 3px; gap: 2px; }
+  .seg button { border: 0; background: transparent; border-radius: 999px; padding: 6px 12px; font: 600 var(--t-s) 'DM Sans', sans-serif; color: var(--ink-faded); cursor: pointer; white-space: nowrap; }
+  .seg button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(26,20,16,.12); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 5px 11px; font: 600 var(--t-s) 'DM Sans', sans-serif; color: var(--ink-faded); cursor: pointer; white-space: nowrap; }
+  .chip b { color: var(--ink); margin-left: 4px; font-variant-numeric: tabular-nums; } .chip.on { background: var(--ink); border-color: var(--ink); color: #fff; } .chip.on b { color: #fff; }
+  .chip.x::after { content: ' ×'; }
+
+  /* charts (drawn at their real width, so text stays 11px) */
+  .chart { position: relative; width: 100%; outline-offset: 4px; }
+  .chart svg { display: block; width: 100%; }
+  .chart .tip { position: absolute; pointer-events: none; background: var(--ink); color: #fff; font-size: var(--t-s); font-weight: 600; padding: 6px 10px; border-radius: 8px; white-space: nowrap; transform: translate(-50%, calc(-100% - 8px)); opacity: 0; z-index: 2; box-shadow: 0 4px 12px rgba(26,20,16,.2); font-variant-numeric: tabular-nums; }
+  .chart .tip b { font-size: var(--t-m); }
+  .chart-wrap { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; min-height: 0; overflow: hidden; }
+  details.data { margin-top: 10px; font-size: var(--t-s); color: var(--muted); } details.data summary { cursor: pointer; font-weight: 600; } details.data table { margin-top: 6px; }
+
+  /* needs attention */
+  .needs-list { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 0 6px; }
+  .need { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 3px 10px; align-items: center; width: 100%; padding: 10px 6px; border: 0; border-top: 1px solid var(--line-2); background: transparent; text-align: left; cursor: pointer; border-radius: var(--r-md); font: inherit; color: inherit; }
+  .need:hover { background: var(--soft); }
+  .need .who { font-size: var(--t-m); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .need .why { grid-column: 2 / 4; font-size: var(--t-s); color: var(--ink-faded); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .need .when { font-size: var(--t-s); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .lvl { display: inline-flex; align-items: center; gap: 5px; font-size: var(--t-xs); font-weight: 700; padding: 2px 8px 2px 7px; border-radius: 999px; white-space: nowrap; }
+  .lvl::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .lvl.l1 { background: var(--pink-pale); color: var(--pink-deep); } .lvl.l2 { background: var(--amber-pale); color: #8A5A00; } .lvl.l3 { background: #F1ECE3; color: var(--ink-faded); }
+
+  /* funnel */
+  .funnel { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .fstep { padding: 0 12px; border-left: 1px solid var(--line); display: flex; flex-direction: column; }
+  .fstep:first-child { border-left: 0; padding-left: 0; }
+  .fstep .t { font-size: var(--t-s); font-weight: 700; color: var(--ink-faded); min-height: 36px; }
+  .fstep .fig { font: var(--t-xl)/1.1 'DM Serif Display', Georgia, serif; }
+  .fstep .p { font-size: var(--t-s); color: var(--muted); font-weight: 600; }
+  .fstep .fbar { height: 46px; display: flex; align-items: flex-end; margin: 10px 0 8px; } .fstep .fbar i { display: block; width: 100%; background: var(--data); border-radius: 4px 4px 0 0; min-height: 2px; }
+  .fstep .conv { font-size: var(--t-s); font-weight: 700; color: var(--ink-faded); min-height: 40px; } .fstep .conv.drop { color: var(--pink-deep); }
+  .tag { display: inline-block; font-size: var(--t-xs); font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--pink-pale); color: var(--pink-deep); }
+
+  /* figures in a row */
+  .strip { display: flex; flex-wrap: wrap; gap: 10px 28px; } .strip div { font-size: var(--t-s); color: var(--muted); font-weight: 600; } .strip b { display: block; font: var(--t-xl)/1.15 'DM Serif Display', Georgia, serif; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .strip .warnv b { color: var(--pink-deep); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .tile { background: var(--soft); border-radius: var(--r-md); padding: 12px 14px; } .tile b { display: block; font: var(--t-xl)/1.15 'DM Serif Display', Georgia, serif; font-variant-numeric: tabular-nums; } .tile small { display: block; color: var(--muted); font-weight: 600; font-size: var(--t-s); margin-top: 2px; } .tile .few { color: var(--muted); }
+
+  /* tables */
+  .tbl { overflow-x: auto; margin: 0 -4px; }
+  table { width: 100%; border-collapse: collapse; font-size: var(--t-s); font-variant-numeric: tabular-nums; }
+  th { text-align: left; font-size: var(--t-s); color: var(--muted); font-weight: 700; padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; background: #fff; }
+  th.sort { cursor: pointer; user-select: none; } th.sort button { all: unset; cursor: pointer; } th.sort:hover { color: var(--ink); } th[aria-sort=descending] button::after { content: ' ↓'; } th[aria-sort=ascending] button::after { content: ' ↑'; }
+  td { padding: 10px 8px; border-bottom: 1px solid var(--line-2); vertical-align: top; font-size: var(--t-s); }
+  td.n, th.n { text-align: right; white-space: nowrap; }
+  td .pc { display: inline-block; width: 42px; text-align: right; color: var(--muted); }
+  tr.click { cursor: pointer; } tr.click:hover td, tr.click:focus-visible td { background: var(--soft); } tr.click:focus-visible { outline: 2px solid var(--data); }
+  tr.few td { color: var(--muted); }
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: var(--t-xs); font-weight: 700; background: #F1ECE3; color: var(--ink-faded); white-space: nowrap; }
+  .pill.s-queued, .pill.s-stitching, .pill.e-waiting { background: var(--amber-pale); color: #8A5A00; }
+  .pill.s-ready { background: var(--cyan-pale); color: var(--data-ink); }
+  .pill.s-sent { background: var(--good-bg); color: var(--good); }
+  .pill.s-failed, .pill.e-bounced, .pill.e-spam, .pill.f-flag { background: var(--pink-pale); color: var(--pink-deep); }
+  .pill.e-google, .pill.e-confirmed, .pill.e-none { background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-faded); }
+  .pill.s-hidden, .pill.s-expired { background: #EEE; color: #555; }
+  .muted-s { color: var(--muted); font-size: var(--t-s); }
+
+  /* bar lists */
+  .hbars { display: grid; gap: 2px; }
+  .hb { display: grid; grid-template-columns: minmax(120px, 1.1fr) minmax(60px, 1.3fr) 112px; gap: 12px; align-items: center; padding: 7px 6px; border-radius: var(--r-md); font-size: var(--t-s); width: 100%; border: 0; background: transparent; text-align: left; color: inherit; }
+  button.hb { cursor: pointer; } button.hb:hover { background: var(--soft); }
+  .hb .track { height: 10px; background: var(--line-2); border-radius: 5px; overflow: hidden; } .hb .track i { display: block; height: 100%; background: var(--data); border-radius: 5px; min-width: 2px; }
+  .hb .v { color: var(--muted); font-weight: 600; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; } .hb .v b { color: var(--ink); }
+  .songchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .songchips span { font-size: var(--t-s); padding: 3px 10px; border-radius: 999px; background: var(--soft); color: var(--ink-faded); font-weight: 600; }
+
+  /* x of y */
+  .of-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 150px; gap: 12px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line-2); font-size: var(--t-m); }
+  .of-row:first-child { border-top: 0; } .of-row .v { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; } .of-row small { color: var(--muted); font-weight: 600; font-size: var(--t-s); text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* heatmap */
+  .heat { display: grid; grid-template-columns: 34px repeat(24, minmax(0, 1fr)); gap: 2px; font-size: var(--t-xs); color: var(--muted); }
+  .heat i { display: block; height: 20px; border-radius: 3px; background: var(--line-2); } .heat span { text-align: center; } .heat .wd { text-align: left; font-weight: 700; align-self: center; }
+  .legend { display: flex; align-items: center; gap: 6px; font-size: var(--t-s); color: var(--muted); margin-top: 12px; flex-wrap: wrap; } .legend i { width: 14px; height: 10px; border-radius: 3px; display: inline-block; }
+
+  /* definitions */
+  details.defs summary { cursor: pointer; font-size: var(--t-l); font-weight: 700; } details.defs dl { display: grid; grid-template-columns: minmax(140px, 220px) 1fr; gap: 8px 16px; margin: 14px 0 0; font-size: var(--t-s); } details.defs dt { font-weight: 700; } details.defs dd { margin: 0; color: var(--ink-faded); }
+
+  /* explore */
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+  .filters input[type=search], .filters select, .fix input { border: 1px solid #E2D9CB; border-radius: var(--r-md); padding: 9px 12px; font: var(--t-m) 'DM Sans', sans-serif; background: #fff; }
+  .filters input[type=search] { flex: 1; min-width: 220px; }
+
+  /* card panel */
   .drawer { position: fixed; inset: 0; background: rgba(26,20,16,.35); display: flex; justify-content: flex-end; z-index: 50; }
-  .drawer > div { background: #F5F0E8; width: min(640px, 100%); height: 100%; overflow-y: auto; padding: 18px 16px 40px; }
-  .kv { display: grid; grid-template-columns: 130px 1fr; gap: 4px 12px; font-size: 14px; }
-  .kv dt { color: #7A6E5C; font-weight: 600; } .kv dd { margin: 0; word-break: break-word; }
+  .drawer > div { background: var(--paper); width: min(640px, 100%); height: 100%; overflow-y: auto; padding: 18px 16px 40px; }
+  .drawer .box { margin-top: 12px; } .drawer h2 { margin: 0 0 10px; font-size: var(--t-l); }
+  .dnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; font-size: var(--t-s); color: var(--muted); font-weight: 600; }
+  .dnav .btn { min-height: 34px; padding: 0 12px; }
+  .kv { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; font-size: var(--t-s); } .kv dt { color: var(--muted); font-weight: 600; } .kv dd { margin: 0; word-break: break-word; }
   .acts { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
   .fix { display: flex; gap: 8px; flex-wrap: wrap; } .fix input { flex: 1; min-width: 200px; }
-  .muted-s { color: #7A6E5C; font-size: 12px; }
+  .todo-box { background: #FFF7EE; border-radius: var(--r-md); padding: 12px 14px; margin: 12px 0; } .todo-box div + div { margin-top: 10px; } .todo-box small { display: block; color: var(--ink-faded); font-size: var(--t-s); margin-top: 2px; }
+
+  .skel { background: linear-gradient(90deg, var(--line-2) 0%, var(--soft) 50%, var(--line-2) 100%); background-size: 200% 100%; animation: sh 1.2s infinite linear; border-radius: var(--r-lg); }
+  @keyframes sh { from { background-position: 200% 0 } to { background-position: -200% 0 } }
+  @media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
   #signin { max-width: 420px; margin: 60px auto; text-align: center; }
+
+  @media (max-width: 1100px) { .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .split { grid-template-columns: 1fr; } .split > .box { height: auto; } .needs-list { max-height: 420px; } .pipe { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 860px) {
+    .shell { grid-template-columns: minmax(0, 1fr); }
+    .side { position: sticky; z-index: 20; height: auto; flex-direction: row; align-items: center; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; gap: 8px; }
+    .side .brand { padding: 0 6px 0 0; font-size: 22px; flex: none; } .side .brand small { display: none; }
+    .nav { flex-direction: row; gap: 4px; } .nav .grp, .side .me { display: none; }
+    .nav button { white-space: nowrap; padding: 8px 12px; } .nav button svg { display: none; }
+    .main { padding: 14px 12px 50px; }
+    .hero { padding: 18px; } .hero h1 { font-size: 30px; }
+    .g2 { grid-template-columns: 1fr; }
+    .funnel { grid-auto-flow: row; } .fstep { border-left: 0; border-top: 1px solid var(--line); padding: 10px 0; display: grid; grid-template-columns: 1fr auto; column-gap: 12px; align-items: baseline; } .fstep:first-child { border-top: 0; }
+    .fstep .fbar { display: none; } .fstep .t { min-height: 0; grid-column: 1; } .fstep .conv { min-height: 0; grid-column: 1; } .fstep > div:nth-child(2) { grid-column: 2; grid-row: 1 / 3; text-align: right; }
+    .tbl td:first-child, .tbl th:first-child { position: sticky; left: 0; background: #fff; z-index: 1; }
+    .of-row { grid-template-columns: minmax(0, 1fr) auto; } .of-row small { grid-column: 1 / 3; text-align: left; margin-top: -6px; }
+    .hb { grid-template-columns: minmax(0, 1fr) 96px; } .hb .track { grid-column: 1 / 3; grid-row: 2; }
+  }
+  @media (max-width: 520px) { .pipe { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpi .big { font-size: 30px; } .range button { padding: 7px 10px; } }
+
+  /* tags: neutral, the words carry the meaning */
+  .kind { background: transparent !important; color: var(--ink-faded) !important; box-shadow: inset 0 0 0 1px var(--line); }
+  .kind.coh::before { content: '↻ '; }
+
+  /* header extras */
+  .since { margin: 10px 0 0; font-size: var(--t-s); color: var(--ink-faded); display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .since b { color: var(--ink); font-variant-numeric: tabular-nums; } .since .bad b { color: var(--pink-deep); } .since .lead { color: var(--muted); font-weight: 600; }
+  .toggle { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-s); color: var(--ink-faded); font-weight: 600; cursor: pointer; margin-top: 8px; justify-content: flex-end; }
+  .toggle input { width: 16px; height: 16px; accent-color: var(--ink); margin: 0; }
+
+  /* story */
+  .story { font-size: var(--t-m); line-height: 1.55; color: var(--ink); margin: 0; }
+  .story p { margin: 0; } .story p + p { margin-top: 6px; } .story b { font-variant-numeric: tabular-nums; }
+  .story .muted { color: var(--muted); }
+
+  /* needs attention, full width, with actions */
+  .progress { font-size: var(--t-s); color: var(--muted); font-weight: 600; }
+  .nrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 12px 6px; border-top: 1px solid var(--line-2); border-radius: var(--r-md); }
+  .nrow:hover { background: var(--soft); }
+  .nrow .who { border: 0; background: none; padding: 0; text-align: left; font: 700 var(--t-m) 'DM Sans', sans-serif; color: var(--ink); cursor: pointer; }
+  .nrow .who:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .nrow .meta { font-size: var(--t-s); color: var(--muted); font-weight: 600; margin-left: 6px; }
+  .nrow .why { font-size: var(--t-s); color: var(--ink-faded); grid-column: 2; }
+  .nrow .acts2 { grid-column: 3; grid-row: 1 / 3; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+  .nrow .acts2 .btn { min-height: 34px; padding: 0 12px; font-size: var(--t-s); }
+  .new { display: inline-block; font-size: var(--t-xs); font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--cyan-pale); color: var(--data-ink); margin-left: 6px; vertical-align: 1px; }
+  .confirm { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-s); font-weight: 600; color: var(--ink); background: #FFF7EE; border-radius: 999px; padding: 3px 4px 3px 12px; }
+  .confirm .btn { min-height: 30px !important; }
+
+  /* main number */
+  .mainrow { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .northstar .figline { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
+  .northstar .hero-fig { font: 52px/1 'DM Serif Display', Georgia, serif; font-variant-numeric: tabular-nums; }
+  .northstar .of { font-size: var(--t-s); color: var(--muted); font-weight: 600; }
+  .kpi2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
+
+  /* step badges */
+  .step .badge2 { display: inline-block; margin-top: 8px; border: 0; font: 700 var(--t-xs) 'DM Sans', sans-serif; padding: 3px 9px; border-radius: 999px; background: var(--amber-pale); color: #8A5A00; cursor: pointer; }
+  .step .badge2.l1 { background: var(--pink-pale); color: var(--pink-deep); }
+
+  /* good moments */
+  .moments { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 0 6px; }
+  .gm { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; width: 100%; padding: 9px 6px; border: 0; border-top: 1px solid var(--line-2); background: transparent; text-align: left; border-radius: var(--r-md); cursor: pointer; font: inherit; color: inherit; }
+  .gm:first-child { border-top: 0; } .gm:hover { background: var(--soft); }
+  .gm .ic { width: 30px; height: 30px; border-radius: 10px; background: #FFF1F6; display: grid; place-items: center; font-size: 15px; grid-row: 1 / 3; }
+  .gm .t { font-size: var(--t-m); font-weight: 600; } .gm .d { font-size: var(--t-s); color: var(--muted); grid-column: 2; } .gm .when { font-size: var(--t-s); color: var(--muted); grid-row: 1 / 3; grid-column: 3; }
+
+  /* tracking health */
+  .health { display: flex; flex-wrap: wrap; gap: 6px; }
+  .hc { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-s); font-weight: 600; padding: 4px 10px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-faded); }
+  .hc::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--data); }
+  .hc.quiet { background: var(--pink-pale); color: var(--pink-deep); box-shadow: none; } .hc.quiet::before { background: var(--pink); }
+  .hc.none::before { background: #C9BFAF; }
+
+  /* insights sections */
+  .secnav { position: sticky; top: 0; z-index: 15; display: flex; gap: 4px; overflow-x: auto; padding: 8px; margin: 0 0 var(--gap); background: rgba(245,240,232,.92); backdrop-filter: blur(6px); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--line); }
+  .secnav a { flex: none; text-decoration: none; font-size: var(--t-s); font-weight: 700; color: var(--ink-faded); padding: 7px 12px; border-radius: 999px; }
+  .secnav a:hover, .secnav a.on { background: #fff; color: var(--ink); }
+  .section { scroll-margin-top: 80px; }
+  .sechead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 28px 2px 12px; }
+  .sechead h2 { margin: 0; font: var(--t-xl) 'DM Serif Display', Georgia, serif; }
+  .sechead .key { font-size: var(--t-m); color: var(--ink-faded); } .sechead .key b { font: var(--t-xl) 'DM Serif Display', Georgia, serif; color: var(--ink); font-variant-numeric: tabular-nums; margin-right: 6px; }
+  details.more { margin-top: var(--gap); } details.more > summary { cursor: pointer; font-size: var(--t-s); font-weight: 700; color: var(--ink-faded); padding: 8px 2px; list-style: none; } details.more > summary::before { content: '+ '; } details.more[open] > summary::before { content: '− '; }
+  details.more > .stack { margin-top: 8px; }
+  .collect { display: flex; gap: 12px; align-items: flex-start; background: var(--soft); border-radius: var(--r-md); padding: 12px 14px; font-size: var(--t-s); color: var(--ink-faded); margin-bottom: 10px; }
+  .collect b { color: var(--ink); } .collect .ring { width: 28px; height: 28px; flex: none; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--data); }
+  .earlytag { display: inline-block; font-size: var(--t-xs); font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--amber-pale); color: #8A5A00; margin-left: 6px; vertical-align: 2px; }
+
+  .linkbtn { border: 0; background: none; padding: 10px 0 0; font: 700 var(--t-s) 'DM Sans', sans-serif; color: var(--ink); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .page > .box + .box, .page > .box + details, .page > details + .box { margin-top: var(--gap); }
+  /* system banner */
+  .sys { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; border-radius: var(--r-lg); padding: 14px 18px; background: var(--pink-pale); color: var(--pink-deep); }
+  .sys.l2 { background: var(--amber-pale); color: #6B4700; }
+  .sys .ic { width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,.7); display: grid; place-items: center; font-weight: 700; grid-row: 1 / 3; }
+  .sys b { font-size: var(--t-m); color: inherit; } .sys .d { font-size: var(--t-s); color: var(--ink-faded); grid-column: 2; }
+  .sys .acts2 { grid-row: 1 / 3; grid-column: 3; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; } .sys .btn { min-height: 34px; font-size: var(--t-s); }
+  /* handled list, notes */
+  .hrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 10px 6px; border-top: 1px solid var(--line-2); font-size: var(--t-s); }
+  .hrow b { font-size: var(--t-m); } .hrow .d { color: var(--muted); } .hrow .btn { min-height: 32px; font-size: var(--t-s); grid-row: 1 / 3; grid-column: 2; }
+  .notehint { display: block; font-size: var(--t-s); color: var(--ink-faded); margin-top: 2px; } .notehint::before { content: '✎ '; color: var(--muted); }
+  .notes .n1 { padding: 8px 0; border-top: 1px solid var(--line-2); font-size: var(--t-s); } .notes .n1:first-child { border-top: 0; } .notes .n1 small { display: block; color: var(--muted); font-weight: 600; margin-top: 2px; }
+  .notes textarea, .modal textarea, .danger input { width: 100%; border: 1px solid #E2D9CB; border-radius: var(--r-md); padding: 9px 12px; font: var(--t-m) 'DM Sans', sans-serif; resize: vertical; background: #fff; box-sizing: border-box; }
+  .danger { box-shadow: inset 0 0 0 1px var(--pink-pale); } .danger h2 { color: var(--pink-deep); } .btn.dangerbtn { background: var(--pink-deep); color: #fff; border: 0; }
+  .mod { display: inline-flex; gap: 4px; } .mod .btn { min-height: 28px !important; padding: 0 9px !important; font-size: var(--t-xs) !important; }
+  /* nudge preview */
+  .modal { position: fixed; inset: 0; z-index: 60; background: rgba(26,20,16,.4); display: grid; place-items: center; padding: 16px; }
+  .modal > div { background: var(--paper); border-radius: var(--r-lg); width: min(560px, 100%); max-height: 90vh; overflow-y: auto; padding: 20px; }
+  .mail { background: #fff; border-radius: var(--r-md); padding: 16px 18px; font-size: var(--t-m); line-height: 1.5; margin: 12px 0; box-shadow: inset 0 0 0 1px var(--line); }
+  .mail .h { font-size: var(--t-s); color: var(--muted); margin-bottom: 10px; } .mail .h b { color: var(--ink); } .mail p { margin: 0 0 10px; } .mail .fake { display: inline-block; background: var(--pink); color: #fff; font-weight: 700; padding: 8px 16px; border-radius: 999px; font-size: var(--t-s); }
+  .warnline { background: var(--amber-pale); color: #6B4700; border-radius: var(--r-md); padding: 8px 12px; font-size: var(--t-s); font-weight: 600; margin: 8px 0; }
+  /* history */
+  .hist td:first-child { text-transform: none; } .hist .x { color: var(--muted); font-weight: 600; margin-left: 4px; }
+
+  @media (max-width: 1100px) { .mainrow { grid-template-columns: 1fr; } }
+  @media (max-width: 860px) {
+    .nrow { grid-template-columns: auto minmax(0, 1fr); } .nrow .acts2 { grid-column: 1 / 3; grid-row: auto; justify-content: flex-start; } .nrow .when { display: none; }
+    .northstar .hero-fig { font-size: 44px; }
+  }
 </style>
 </head>
 <body>
-<main class="admin">
-  <section id="signin" class="card stack hidden" style="align-items: center; gap: 12px">
-    <h1>churpie<span style="color:#D4266A">.</span> admin</h1>
-    <p class="muted" id="signinNote">Sign in with an approved Google account.</p>
-    <div id="gbtn" style="min-height: 44px"></div>
-  </section>
+<section id="signin" class="card stack hidden" style="align-items: center; gap: 12px">
+  <h1>churpie<span style="color:#D4266A">.</span> admin</h1>
+  <p class="muted" id="signinNote">Sign in with an approved Google account.</p>
+  <div id="gbtn" style="min-height: 44px"></div>
+</section>
 
-  <section id="app" class="hidden">
-    <div class="abar">
-      <h1>churpie<span>.</span> admin</h1>
-      <span class="muted-s" id="who"></span>
-    </div>
-    <nav class="tabs" id="tabs">
-      <button data-tab="overview" class="on">Overview</button>
-      <button data-tab="cards">Cards</button>
-      <button data-tab="hosts">Hosts</button>
-      <button data-tab="messages">Messages</button>
-      <button data-tab="emails">Email problems</button>
+<div class="shell hidden" id="app">
+  <aside class="side">
+    <a class="brand" href="#overview">churpie<b>.</b><small>admin</small></a>
+    <nav class="nav" id="nav" aria-label="Admin sections">
+      <button data-tab="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>Overview<span class="count" id="needBadge" aria-label="urgent cards"></span></button>
+      <button data-tab="insights"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Insights</button>
+      <div class="grp">Explore</div>
+      <button data-tab="cards"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/></svg>Cards</button>
+      <button data-tab="hosts"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Hosts</button>
+      <button data-tab="messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Messages</button>
+      <button data-tab="emails"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Email problems</button>
     </nav>
-    <div id="view"></div>
-  </section>
-</main>
-<div id="drawer" class="drawer hidden"><div id="drawerBody"></div></div>
+    <div class="me"><span id="who"></span><br><button id="signout">Sign out</button></div>
+  </aside>
+  <main class="main"><div class="page" id="view"></div></main>
+</div>
+<div id="drawer" class="drawer hidden" role="dialog" aria-modal="true" aria-label="Card details"><div id="drawerBody"></div></div>
 
 <script type="module">
 import { api, $, toast, escapeHtml, googleButton } from '/app.js'
 
+// ── small helpers ──────────────────────────────────────────────────────────────────
 const e = (v) => escapeHtml(v ?? '')
 const when = (iso) => iso ? new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''
-const ago = (iso) => { if (!iso) return ''; const m = (Date.now() - new Date(iso)) / 60000; return m < 60 ? `${Math.round(m)}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago` }
-const pill = (t) => t ? `<span class="pill ${e(String(t).split(' ')[0])}">${e(t)}</span>` : ''
+const dateOnly = (iso) => iso ? new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''
+const ago = (iso) => { if (!iso) return ''; const m = (Date.now() - new Date(iso)) / 60000; return m < 60 ? `${Math.max(1, Math.round(m))}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago` }
 const mb = (b) => b > 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${Math.round((b || 0) / 1e6)} MB`
+const num = (n) => (n ?? 0).toLocaleString()
+const MIN_RATE = 5 // below this many, a percentage swings too much to mean anything: show the count only
+const pct = (n, of) => (of >= MIN_RATE ? `${Math.round((n / of) * 100)}%` : '–')
+const plural = (n, word, many = `${word}s`) => `${num(n)} ${n === 1 ? word : many}`
+const span = (h) => h == null ? '–' : h < 1 / 60 ? '< 1 min' : h < 1 ? `${Math.round(h * 60)} min` : h < 48 ? `${Math.round(h * 10) / 10} hrs` : `${Math.round(h / 24)} days`
+const localDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
-// the Google sign-in token is the key; kept for this tab only
-let token = sessionStorage.getItem('churpie:admin')
+// one word for each thing, everywhere
+const STATUS = { open: 'Open', queued: 'Waiting to be made', stitching: 'Being made', ready: 'Made, not watched', sent: 'Watched', failed: 'Failed', expired: 'Deleted', hidden: 'Hidden', uploading: 'Uploading', removed: 'Removed' }
+const EMAIL = { google: 'Google', confirmed: 'Confirmed', waiting: 'Unconfirmed', bounced: 'Bounced', 'spam report': 'Spam report', none: 'No email' }
+const EVENT = { created: 'Card made', google: 'Signed in with Google', needs_verify: 'Asked to confirm email', verified: 'Email confirmed', clip: 'Message added', clip_replaced: 'Message re-recorded', invite_view: 'Invite opened', sent: 'Asked for the reel', claimed: 'Reel maker started', made: 'Reel made', failed: 'Reel failed', retried: 'Retried by admin', opened: 'Watched by the person', guest_view: 'Watched by a friend', halfway: 'Watched halfway', finished: 'Watched to the end', saved: 'Saved', posted: 'Shared', replied: 'Thank-you written', reacted: 'Video sent back', optin: 'A friend asked to hear back', told: 'Friends told', reminded: 'Delete reminder sent', extended: 'Kept longer', reopened: 'Reopened to edit', nudged: 'Host nudged by admin', admin_hid: 'Message hidden by admin', admin_unhid: 'Message shown again by admin', admin_removed: 'Message removed by admin', deleted_by_admin: 'Card deleted by admin', email_bounced: 'Email bounced', email_complained: 'Spam report', email_changed: 'Email changed', quiet: 'Went quiet', deadline: 'Last day set', kept: 'Kept open', expired: 'Deleted' }
+const status = (s) => s ? `<span class="pill s-${e(s)}">${e(STATUS[s] || s)}</span>` : ''
+const email = (s) => s ? `<span class="pill e-${e(String(s).split(' ')[0])}">${e(EMAIL[s] || s)}</span>` : ''
+const flag = (f) => `<span class="pill f-flag">${e(f)}</span>`
+
+// ── sign-in: the Google token is the key, kept for this tab only ─────────────────
+let token = localStorage.getItem('churpie:admin')
 const call = async (path, opts = {}) => {
   try { return await api(path, { ...opts, headers: { authorization: `Bearer ${token}` } }) }
   catch (err) { if (/admin Google/.test(err.message)) { signOut(err.message); throw err } toast(err.message); throw err }
 }
 function signOut(msg) {
-  sessionStorage.removeItem('churpie:admin'); token = null
+  try { localStorage.removeItem('churpie:admin') } catch {} token = null; cache.clear()
   $('#app').classList.add('hidden'); $('#signin').classList.remove('hidden')
-  if (msg) $('#signinNote').textContent = 'That account isn\'t on the admin list, or the sign-in ran out (about an hour). Sign in again.'
+  if (msg) $('#signinNote').textContent = 'That account isn\'t on the admin list, or your sign-in ran out. Sign in again.'
 }
+$('#signout').onclick = () => signOut()
 
-const { google } = await api('/api/catalog')
-if (!google) $('#signinNote').textContent = 'Google sign-in isn\'t set up yet (GOOGLE_CLIENT_ID).'
-googleButton($('#gbtn'), google, (cred) => { token = cred; sessionStorage.setItem('churpie:admin', cred); start() })
+const catalog = await api('/api/catalog')
+if (!catalog.google) $('#signinNote').textContent = 'Google sign-in isn\'t set up yet (GOOGLE_CLIENT_ID).'
+googleButton($('#gbtn'), catalog.google, async (cred) => {
+  token = cred
+  // swap Google's hour-long sign-in for a 12-hour pass, kept for every tab on this browser
+  try { const s2 = await api('/api/admin/session', { method: 'POST', headers: { authorization: `Bearer ${cred}` } }); if (s2.session) token = s2.session; if (s2.name) localStorage.setItem('churpie:admin:name', s2.name) } catch {}
+  try { localStorage.setItem('churpie:admin', token) } catch {}
+  start()
+})
+const label = (list, id, fallback) => (catalog[list] || []).find((x) => x.id === id)?.label || fallback || id
+const momentName = (id) => id ? label('moments', id) : 'Older cards (details cleared)'
+const songName = (id) => id ? label('songs', id) : 'Picked by the reel maker'
+const lookName = (id) => id ? label('vibes', id) : 'Not recorded'
 
+// "since you last looked": the previous visit on this browser, kept for this whole session
+let me = { email: '', name: '' }, sinceAt = null
 async function start() {
   if (!token) return signOut()
-  try { const me = await call('/api/admin/whoami'); $('#who').textContent = me.email } catch { return }
+  try { me = await call('/api/admin/whoami'); me.name = localStorage.getItem('churpie:admin:name') || ''; $('#who').textContent = me.email } catch { return }
+  // "since you last looked" lives on the server, per admin: phone and laptop agree, and a new tab doesn't reset it
+  try { sinceAt = (await call('/api/admin/seen', { method: 'POST' })).since } catch {}
   $('#signin').classList.add('hidden'); $('#app').classList.remove('hidden')
   show(location.hash.slice(1) || 'overview')
 }
 
-$('#tabs').onclick = (ev) => { const b = ev.target.closest('[data-tab]'); if (b) show(b.dataset.tab) }
-function show(tab) {
+// ── one date range for Overview and Insights; test cards left out unless asked ──
+const RANGES = [[7, '7 days'], [30, '30 days'], [90, '90 days'], [0, 'All time']]
+let days = Number(sessionStorage.getItem('churpie:admin:days') ?? 0) // All time by default while volume is small
+let withTest = sessionStorage.getItem('churpie:admin:test') === '1'
+const tz = -new Date().getTimezoneOffset()
+const cache = new Map()
+const key = () => `${days}|${withTest}`
+async function load(force = false) {
+  const hit = cache.get(key())
+  if (hit && !force && Date.now() - hit.at < 5 * 60e3) return hit
+  const qs = new URLSearchParams({ days, tz, test: withTest ? '1' : '0', ...(sinceAt ? { since: sinceAt } : {}) })
+  const fresh = { data: await call(`/api/admin/insights?${qs}`), at: Date.now() }
+  cache.set(key(), fresh)
+  // the badge: urgent cards, with reels held up by a system problem counted once (as that problem), not one by one
+  const held = new Set((fresh.data.system || []).filter((x) => x.kind === 'reelmaker').flatMap((x) => x.cards))
+  const urgentCards = fresh.data.needs.filter((x) => x.reasons.some((y) => y.level === 1 && !(y.kind === 'stuck' && held.has(x.id)))).length
+  $('#needBadge').textContent = (urgentCards + (fresh.data.system || []).filter((x) => x.level === 1).length) || ''
+  return fresh
+}
+const windowName = () => days ? `last ${days} days` : 'all time'
+function cohortName(cw) { return cw.from ? `cards started ${dateOnly(cw.from)} – ${dateOnly(cw.to)}` : `every card started before ${dateOnly(cw.to)}` }
+const ACT = '<span class="kind act" title="Things that happened in this window, whenever the card began">Activity</span>'
+const COH = '<span class="kind coh" title="Cards started in this window, and what happened within 14 days of each one starting">Followed 14 days</span>'
+
+let current = '', cardFilter = {}, chartSet = []
+$('#nav').onclick = (ev) => { const b = ev.target.closest('[data-tab]'); if (b) show(b.dataset.tab) }
+window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (t && t !== current && views[t]) show(t) })
+function show(tab, { keepScroll = false } = {}) {
   if (!views[tab]) tab = 'overview'
+  const y = window.scrollY
+  current = tab; chartSet = []
   history.replaceState(null, '', `#${tab}`)
-  document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab))
-  $('#view').onclick = null
-  $('#view').innerHTML = '<p class="muted">Loading…</p>'
-  views[tab]()
+  document.querySelectorAll('#nav [data-tab]').forEach((b) => { b.classList.toggle('on', b.dataset.tab === tab); b.toggleAttribute('aria-current', b.dataset.tab === tab) })
+  $('#view').onclick = null; $('#view').onkeydown = null
+  if (!keepScroll) { $('#view').innerHTML = skeleton(tab); window.scrollTo(0, 0) }
+  views[tab]().then(() => { if (keepScroll) window.scrollTo(0, y) }).catch((err) => { $('#view').innerHTML = `<div class="box"><p class="empty">Couldn't load this: ${e(err.message)}</p></div>` })
+}
+const skeleton = (tab) => ['overview', 'insights'].includes(tab)
+  ? `<div class="skel" style="height:150px;margin-bottom:16px"></div><div class="skel" style="height:90px;margin-bottom:16px"></div><div class="skel" style="height:300px;margin-bottom:16px"></div><div class="grid mainrow"><div class="skel" style="height:320px"></div><div class="skel" style="height:320px"></div></div>`
+  : '<div class="skel" style="height:44px;margin-bottom:16px;max-width:300px"></div><div class="skel" style="height:420px"></div>'
+
+// quietly refresh every 5 minutes while the page is open and nothing is mid-edit
+setInterval(async () => {
+  if (document.hidden || !token || !['overview', 'insights'].includes(current) || !$('#drawer').classList.contains('hidden') || document.activeElement?.matches('input, textarea, select')) return
+  try { await load(true); show(current, { keepScroll: true }) } catch {}
+}, 5 * 60e3)
+
+function hero(title, d) {
+  const h = new Date().getHours(), hi = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
+  const s = d.data.since
+  const item = (k, l, bad) => { const v = s?.[k]?.[k === 'clip' ? 'n' : 'cards'] || 0; return v ? `<span class="${bad ? 'bad' : ''}"><b>${num(v)}</b> ${l}</span>` : '' }
+  const sinceLine = sinceAt
+    ? (() => { const parts = [item('made', 'reels made'), item('opened', 'watched'), item('finished', 'watched to the end'), item('replied', 'thank-yous'), item('failed', 'failed', true), item('created', 'new cards'), item('clip', 'messages')].filter(Boolean)
+      return `<p class="since"><span class="lead">Since you last looked, ${e(when(sinceAt))}:</span>${parts.length ? parts.join('') : '<span>nothing new yet.</span>'}</p>` })()
+    : '<p class="since"><span class="lead">Welcome. From your next visit, this line shows what changed since you last looked.</span></p>'
+  return `<header class="hero"><div class="hero-row"><div>
+      <div class="hi">${hi}${me.name ? `, ${e(me.name)}` : ''}</div><h1>${title}</h1>${sinceLine}
+    </div><div>
+      <div class="range" id="range" role="group" aria-label="Date range">${RANGES.map(([v, l]) => `<button data-days="${v}" aria-pressed="${v === days}" class="${v === days ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="updated"><span id="updatedAt">Updated ${new Date(d.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span> <button id="refresh">Refresh</button></div>
+      <label class="toggle" title="${d.data.testRules.emails} admin and test emails${d.data.testRules.domains.length ? `, plus ${e(d.data.testRules.domains.join(', '))}` : ''}"><input type="checkbox" id="withTest" ${withTest ? 'checked' : ''}> Include our test cards</label>
+    </div></div></header>`
+}
+function wireHero() {
+  $('#range').onclick = (ev) => { const b = ev.target.closest('[data-days]'); if (!b) return; days = Number(b.dataset.days); sessionStorage.setItem('churpie:admin:days', days); show(current) }
+  $('#refresh').onclick = async () => { $('#refresh').textContent = 'Refreshing…'; try { await load(true); show(current, { keepScroll: true }); toast('Updated just now.') } catch { $('#refresh').textContent = 'Refresh' } }
+  $('#withTest').onchange = (ev) => { withTest = ev.target.checked; sessionStorage.setItem('churpie:admin:test', withTest ? '1' : '0'); show(current, { keepScroll: true }) }
 }
 
-// how many cards reach each step, as a share of the cards started and of the step before
-const FUNNEL = [['started', 'Cards started'], ['messaged', 'Got a message'], ['reelMade', 'Reel made'], ['opened', 'Opened'], ['saved', 'Saved'], ['thanked', 'Thank-you sent']]
-function funnelPanel(title, f, foot = '') {
-  if (!f) return ''
-  const top = f.started || 0
-  const pct = (n, of) => (of ? `${Math.round((n / of) * 100)}%` : '0%')
-  const rows = FUNNEL.map(([key, label], i) => {
-    const n = f[key] || 0, prev = i ? f[FUNNEL[i - 1][0]] || 0 : 0
-    return `<span>${label}</span><span class="track"><i style="width:${top ? Math.max(0, Math.min(100, (n / top) * 100)) : 0}%"></i></span><span class="num"><b>${n}</b>${i ? ` <span class="muted-s">${pct(n, top)} · ${pct(n, prev)} of step before</span>` : ''}</span>`
-  }).join('')
-  return `<div class="panel"><h2>${title}</h2>${top ? `<div class="fun">${rows}</div>` : '<p class="muted">No cards in this window yet.</p>'}${foot ? `<p class="muted-s" style="margin-bottom:0">${e(foot)}</p>` : ''}</div>`
+// ── charts: drawn at the width they're shown, one series, cyan, with hover, tap and arrow keys ──
+const one = (unit) => ({ 'new cards': 'new card', messages: 'message', 'reels made': 'reel made', 'reels watched': 'reel watched', reels: 'reel', cards: 'card' }[unit] || unit)
+const niceMax = (m) => { if (m <= 4) return 4; const p = 10 ** Math.floor(Math.log10(m)); const f = m / p; return (f <= 2 ? 2 : f <= 5 ? 5 : 10) * p }
+function chart(vals, labels, unit, { height = 220, tips = labels, every, fill = false, max, fmt = num, partial = [], tipText } = {}) {
+  const id = `c${chartSet.length}`
+  chartSet.push({ id, vals, labels, unit, height, tips, every, fill, max, fmt, partial, tipText })
+  const rows = vals.map((v, i) => `<tr><td>${e(tips[i])}</td><td class="n">${tipText ? e(tipText(i)) : fmt(v)}</td></tr>`).join('')
+  return `<div class="chart" id="${id}" tabindex="0" role="img" aria-label="${e(unit)}: ${vals.length} bars. Use the arrow keys to read each."><div class="tip" aria-live="polite"></div></div>
+    <details class="data"><summary>Show as a table</summary><table><tbody>${rows}</tbody></table></details>`
+}
+function drawCharts() {
+  for (const c of chartSet) {
+    const box = document.getElementById(c.id); if (!box || !box.offsetParent) continue
+    const wrap = c.fill && box.closest('.chart-wrap'), room = wrap ? wrap.clientHeight - (wrap.querySelector('details')?.offsetHeight || 0) - 8 : 0
+    const W = Math.max(200, Math.round(box.clientWidth)), H = wrap && window.innerWidth > 1100 ? Math.max(c.height, room) : c.height, L = 34, B = 22, T = 10, n = c.vals.length
+    const max = c.max || niceMax(Math.max(...c.vals, 0)), bw = (W - L) / Math.max(1, n), gap = Math.min(4, bw * 0.25), ph = H - B - T
+    const step = c.every || Math.max(1, Math.ceil(n / Math.max(2, Math.floor((W - L) / 48))))
+    const grid = [0, 0.5, 1].map((f) => { const y = Math.round(T + ph - f * ph) + 0.5; return `<line x1="${L}" x2="${W}" y1="${y}" y2="${y}" stroke="#EDE6DA"/><text x="${L - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="#6E6250">${c.fmt(max * f)}</text>` }).join('')
+    const bars = c.vals.map((v, i) => {
+      const x = L + i * bw + gap / 2, w = Math.max(1, bw - gap), h = v ? Math.max(3, (v / max) * ph) : 0, y = T + ph - h, r = Math.min(4, w / 2, h)
+      const bar = h ? `<path class="b" data-i="${i}" d="M${x},${T + ph}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${T + ph}Z" fill="#22B8C8" ${c.partial[i] ? 'fill-opacity=".35" stroke="#22B8C8" stroke-dasharray="3 2"' : ''}/>` : ''
+      const xl = i % step === 0 ? `<text x="${x + w / 2}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#6E6250">${e(c.labels[i])}</text>` : ''
+      return `${bar}${xl}<rect class="hit" data-i="${i}" x="${L + i * bw}" y="${T}" width="${bw}" height="${ph + B}" fill="transparent"/>`
+    }).join('')
+    const old = box.querySelector('svg'); if (old) old.remove()
+    box.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">${grid}${bars}</svg>`)
+    const tip = box.querySelector('.tip'); let sel = -1
+    const showTip = (i) => {
+      sel = i; box.querySelectorAll('path.b').forEach((p) => p.setAttribute('fill', Number(p.dataset.i) === i ? '#0B6C78' : '#22B8C8'))
+      if (i < 0) { tip.style.opacity = 0; return }
+      const h = c.vals[i] ? Math.max(3, (c.vals[i] / max) * ph) : 0
+      tip.innerHTML = c.tipText ? e(c.tipText(i)) : `${e(c.tips[i])} · <b>${c.fmt(c.vals[i])}</b> ${e(c.vals[i] === 1 ? one(c.unit) : c.unit)}`
+      tip.style.left = `${Math.min(W - 70, Math.max(70, L + i * bw + bw / 2))}px`; tip.style.top = `${T + ph - h}px`; tip.style.opacity = 1
+    }
+    box.onpointermove = (ev) => { const r = ev.target.closest('.hit'); showTip(r ? Number(r.dataset.i) : -1) }
+    box.onpointerdown = (ev) => { const r = ev.target.closest('.hit'); if (r) showTip(Number(r.dataset.i)) }
+    box.onpointerleave = (ev) => { if (ev.pointerType === 'mouse') showTip(-1) }
+    box.onkeydown = (ev) => { if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { ev.preventDefault(); showTip(Math.max(0, Math.min(n - 1, (sel < 0 ? n : sel) + (ev.key === 'ArrowRight' ? 1 : -1)))) } else if (ev.key === 'Escape') showTip(-1) }
+    box.onblur = () => showTip(-1)
+  }
+}
+let resizeT; new ResizeObserver(() => { clearTimeout(resizeT); resizeT = setTimeout(drawCharts, 80) }).observe(document.body)
+document.addEventListener('toggle', (ev) => { if (ev.target.matches?.('details.more')) drawCharts() }, true)
+function sparkline(vals) {
+  const W = 200, H = 36, max = Math.max(1, ...vals), n = vals.length
+  const pts = vals.map((v, i) => [n > 1 ? (i / (n - 1)) * (W - 6) + 3 : W / 2, H - 4 - (v / max) * (H - 10)])
+  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(''), last = pts[pts.length - 1]
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}L${W - 3},${H}L3,${H}Z" fill="#22B8C8" fill-opacity=".12"/><path d="${d}" fill="none" stroke="#22B8C8" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><circle cx="${last[0]}" cy="${last[1]}" r="3" fill="#0B6C78"/></svg>`
+}
+function dayList(n) { return Array.from({ length: n }, (_, i) => localDay(new Date(Date.now() - (n - 1 - i) * 86400e3))) }
+function seriesOf(data, type, field, n) { const by = {}; for (const r of data.series || []) if (r.type === type) by[r.day] = r[field]; return dayList(n).map((d) => by[d] || 0) }
+function change(now, before) {
+  if (before == null) return '<span class="chg">Trend: last 90 days</span>'
+  const d = now - before
+  if (!d) return `<span class="chg flat"><b>No change</b>vs ${num(before)} before</span>`
+  const big = before >= 20
+  return `<span class="chg ${d > 0 ? 'up' : 'down'}"><b>${d > 0 ? '▲' : '▼'} ${big ? `${Math.abs(Math.round((d / before) * 100))}%` : `${d > 0 ? '+' : '−'}${num(Math.abs(d))}`}</b>vs ${num(before)} before</span>`
 }
 
+// ── needs attention, with the fix one tap away ───────────────────────────────────
+const KINDS = { failed: 'Failed reels', stuck: 'Stuck reels', email: 'Email trouble', unopened: 'Not watched', deadline: 'Deadline', deleting: 'Deleting soon', empty: 'No messages' }
+const LEVEL = { 1: 'Urgent', 2: 'Soon', 3: 'FYI' }
+const ACTION = { retry: 'Retry reel', nudge: 'Nudge host', resend: 'Resend link', fix: 'Fix email', inbox: 'Search inbox' }
+let needKind = '', needAll = false, showFyi = false, showHandled = false, drawerList = []
+// problems with churpie itself come first, as one banner, with the cards they hold up grouped under it
+function systemHtml(r) {
+  return (r.system || []).map((x) => `<div class="sys l${x.level}" role="alert"><span class="ic" aria-hidden="true">!</span><b>${e(x.title)}</b>
+    <div class="acts2">${x.kind === 'reelmaker' && x.cards.length ? `<button class="btn primary" data-act="retryall" data-ids="${e(x.cards.join(','))}">Retry all ${x.cards.length}</button>` : ''}</div>
+    <span class="d">${e(x.detail)}</span></div>`).join('')
+}
+function actionButtons(x, r, { compact = false } = {}) {
+  const main = (r.actions || []).map((a) => (a === 'nudge' || a === 'resend') && !x.hasEmail ? '' : `<button class="btn ${a === r.actions[0] ? 'primary' : 'outline'}" data-act="${a}" data-id="${e(x.id)}" data-kind="${r.kind}">${ACTION[a]}</button>`).join('')
+  return `${main}<button class="btn outline" data-act="handled" data-id="${e(x.id)}" data-kind="${r.kind}" title="Hide until this card moves on">Handled</button><button class="btn quiet" data-act="snooze" data-id="${e(x.id)}" data-kind="${r.kind}" title="Hide for 2 days">${compact ? 'Snooze' : 'Snooze 2 days'}</button>`
+}
+function needsHtml(r) {
+  // reels held up by the reel maker are in the banner above, not one row each
+  const held = new Set((r.system || []).filter((x) => x.kind === 'reelmaker').flatMap((x) => x.cards))
+  const all = r.needs.map((x) => (held.has(x.id) ? { ...x, reasons: x.reasons.filter((y) => y.kind !== 'stuck') } : x)).filter((x) => x.reasons.length).map((x) => ({ ...x, level: Math.min(...x.reasons.map((y) => y.level)) }))
+  // FYI-only cards wait behind a button, so the list is things you'd actually act on
+  const fyi = all.filter((x) => x.level === 3)
+  const needs = showFyi || needKind ? all : all.filter((x) => x.level < 3)
+  const counts = {}; for (const x of needs) for (const k of new Set(x.reasons.map((y) => y.kind))) counts[k] = (counts[k] || 0) + 1
+  const list = needKind ? needs.filter((x) => x.reasons.some((y) => y.kind === needKind)) : needs
+  const urgent = needs.filter((x) => x.level === 1).length
+  const shown = needAll ? list : list.slice(0, 6)
+  const row = (x) => { const rr = (needKind && x.reasons.find((y) => y.kind === needKind)) || x.reasons[0]
+    const isNew = sinceAt && x.since && x.since > sinceAt
+    return `<div class="nrow" data-row="${e(x.id)}"><span class="lvl l${rr.level}">${LEVEL[rr.level]}</span>
+      <div><button class="who" data-open="${e(x.id)}">For ${e(x.recipient)}</button><span class="meta">by ${e(x.host)} · ${plural(x.messages, 'message')}${x.nudgedAt ? ` · nudged ${ago(x.nudgedAt)}` : ''}</span>${isNew ? '<span class="new">New</span>' : ''}${x.note ? `<span class="notehint">${e(x.note)}</span>` : ''}</div>
+      <div class="acts2">${actionButtons(x, rr)}</div>
+      <div class="why">${e(rr.why)}. <span class="muted-s">${e(rr.todo)}</span>${x.reasons.length > 1 ? ` <span class="muted-s">+${x.reasons.length - 1} more in the card</span>` : ''}</div></div>` }
+  const handled = r.handled || []
+  const KLABEL = { failed: 'Failed reel', stuck: 'Stuck reel', email: 'Email trouble', unopened: 'Not watched', deadline: 'Deadline', deleting: 'Deleting soon', empty: 'No messages' }
+  const extras = `${!showFyi && !needKind && fyi.length ? `<button class="linkbtn" data-toggle="fyi">Show ${plural(fyi.length, 'FYI')}</button> ` : ''}${showFyi && !needKind && fyi.length ? '<button class="linkbtn" data-toggle="fyi">Hide FYI</button> ' : ''}${handled.length ? `<button class="linkbtn" data-toggle="handled" style="margin-left:12px">${showHandled ? 'Hide' : 'Show'} handled and snoozed (${handled.length})</button>` : ''}
+    ${showHandled ? `<div style="margin-top:8px">${handled.map((h) => `<div class="hrow"><div><b>For ${e(h.recipient)}</b> <span class="muted-s">${e(KLABEL[h.kind] || h.kind)} · ${e(h.why)}</span><div class="d">${h.state === 'snoozed' ? `Snoozed until ${e(when(h.until))}` : 'Handled'} by ${e(h.by || 'an admin')}, ${ago(h.at)}${h.note ? ` · “${e(h.note)}”` : ''}</div></div><button class="btn outline" data-act="undo" data-id="${e(h.id)}" data-kind="${h.kind}">Undo</button></div>`).join('')}</div>` : ''}`
+  return `<div class="boxhead"><div><h2>Needs you</h2><span class="sub">${needs.length ? `${plural(needs.length, 'card')}${urgent ? `, ${num(urgent)} urgent` : ''} · most urgent first` : 'all clear'}</span></div>
+      <span class="progress">${r.handledToday ? `${num(r.handledToday)} handled today` : ''}${r.handledToday && r.hiddenNeeds ? ' · ' : ''}${r.hiddenNeeds ? `${num(r.hiddenNeeds)} handled or snoozed, hidden` : ''}</span></div>
+    ${needs.length ? `<div class="chips" role="group" aria-label="Filter by problem">${Object.entries(KINDS).filter(([k]) => counts[k]).map(([k, l]) => `<button class="chip${needKind === k ? ' on' : ''}" aria-pressed="${needKind === k}" data-kind-filter="${k}">${l}<b>${counts[k]}</b></button>`).join('')}</div>
+      <div>${shown.map(row).join('')}</div>${list.length > shown.length ? `<button class="linkbtn" id="needsAll">Show all ${list.length}</button> ` : ''}${extras}`
+    : `<p class="empty">${fyi.length ? 'Nothing to act on.' : 'Every reel is moving and every email is landing. Nice.'}</p>${extras}`}`
+}
+// one handler for every action button, in the list and in the card panel
+async function runAction(btn, after) {
+  const { act, id, kind } = btn.dataset
+  if (act === 'fix') { drawerList = []; return openCard(id, { focusEmail: true }) }
+  if (act === 'inbox') { const n = (cache.get(key())?.data.needs || []).find((x) => x.id === id); window.open(`https://mail.google.com/mail/u/0/#search/${encodeURIComponent(`"${n?.hostName || ''}"`)}`, '_blank', 'noopener'); return }
+  if (act === 'nudge') return nudgePreview(id, kind, after)
+  if (act === 'undo') { btn.disabled = true; await call(`/api/admin/cards/${encodeURIComponent(id)}/mark`, { method: 'POST', body: { kind, action: 'clear' } }); toast('Back on the list.'); await load(true); return after?.() }
+  if (act === 'retryall') {
+    btn.disabled = true; const ids = btn.dataset.ids.split(',').filter(Boolean); let ok = 0
+    for (const cid of ids) { try { await call(`/api/admin/cards/${encodeURIComponent(cid)}/retry`, { method: 'POST' }); ok++ } catch {} }
+    toast(`${plural(ok, 'reel')} back in the queue.`); await load(true); return after?.()
+  }
+  if (act === 'resend') {
+    // it sends a real email: ask once, right where the button was
+    if (!btn.dataset.sure) {
+      const holder = document.createElement('span'); holder.className = 'confirm'
+      holder.innerHTML = `Email the host? <button class="btn primary" data-act="${act}" data-id="${e(id)}" data-kind="${kind}" data-sure="1">Send</button><button class="btn quiet" data-cancel="1">Cancel</button>`
+      btn.replaceWith(holder); holder.querySelector('[data-sure]').focus()
+      holder.querySelector('[data-cancel]').onclick = (ev) => { ev.stopPropagation(); holder.replaceWith(btn); btn.focus() }
+      return
+    }
+    btn.disabled = true
+    await call(`/api/admin/cards/${encodeURIComponent(id)}/nudge`, { method: 'POST', body: { kind: 'email' } })
+    toast('Sent. The host has their board link again.')
+  } else if (act === 'retry') {
+    btn.disabled = true
+    await call(`/api/admin/cards/${encodeURIComponent(id)}/retry`, { method: 'POST' })
+    toast('Back in the queue. The reel maker picks it up within a minute.')
+  } else if (act === 'handled' || act === 'snooze') {
+    btn.disabled = true
+    await call(`/api/admin/cards/${encodeURIComponent(id)}/mark`, { method: 'POST', body: { kind, action: act, days: 2 } })
+    toast(act === 'handled' ? 'Marked handled. It comes back if the card changes.' : 'Snoozed for 2 days.')
+  }
+  await load(true); after?.()
+}
+
+// see exactly what the host will get, add a personal line, then send. One nudge per card a day.
+async function nudgePreview(id, kind, after) {
+  const d = await call(`/api/admin/cards/${encodeURIComponent(id)}/nudge?kind=${kind}`)
+  const box = document.createElement('div'); box.className = 'modal'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Nudge the host')
+  const recent = d.lastNudged && Date.now() - Date.parse(d.lastNudged) < 24 * 3600e3
+  const draw = (note) => `<h2 style="margin:0">Nudge the host</h2>
+    ${!d.emailOn ? '<div class="warnline">Email is off (RESEND_API_KEY isn\'t set), so this can\'t be sent.</div>' : ''}
+    ${recent ? `<div class="warnline">This host was nudged ${ago(d.lastNudged)}. One a day is plenty.</div>` : ''}
+    <label class="muted-s" for="nudgeNote" style="display:block;margin-top:12px;font-weight:700">A personal line (optional, goes first)</label>
+    <textarea id="nudgeNote" rows="2" maxlength="400" placeholder="Hi Dana, it's Moe from churpie.">${e(note)}</textarea>
+    <div class="mail" aria-label="Email preview"><div class="h">To <b>${e(d.preview.to)}</b>${d.preview.replyTo ? ` · replies go to <b>${e(d.preview.replyTo)}</b>` : ' · replies go to the send-from address (set SUPPORT_EMAIL to get them)'}<br>Subject <b>${e(d.preview.subject)}</b></div>
+      <div id="mailBody">${(note ? [note] : []).concat(d.preview.lines).map((l) => `<p>${e(l)}</p>`).join('')}</div><span class="fake">${e(d.preview.button.label)}</span></div>
+    <div class="acts" style="margin-bottom:0"><button class="btn primary" id="nudgeSend" ${!d.emailOn || recent ? 'disabled' : ''}>Send to the host</button><button class="btn quiet" id="nudgeCancel">Cancel</button></div>`
+  box.innerHTML = `<div>${draw('')}</div>`
+  document.body.appendChild(box)
+  const close = () => box.remove()
+  const ta = box.querySelector('#nudgeNote'); ta.focus()
+  ta.oninput = () => { box.querySelector('#mailBody').innerHTML = (ta.value.trim() ? [ta.value.trim()] : []).concat(d.preview.lines).map((l) => `<p>${e(l)}</p>`).join('') }
+  box.querySelector('#nudgeCancel').onclick = close
+  box.onclick = (ev) => { if (ev.target === box) close() }
+  box.onkeydown = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); close() } }
+  box.querySelector('#nudgeSend').onclick = async (ev) => {
+    ev.target.disabled = true
+    try { await call(`/api/admin/cards/${encodeURIComponent(id)}/nudge`, { method: 'POST', body: { kind, note: ta.value.trim() } }); toast('Sent. The host has a friendly email.'); close(); await load(true); after?.() } catch { ev.target.disabled = false }
+  }
+}
+
+// ── funnel over the followed cards ───────────────────────────────────────────────
+const FUNNEL = [['started', 'Cards started'], ['messaged', 'Got a message'], ['asked', 'Asked for the reel'], ['reelMade', 'Reel made'], ['opened', 'Watched'], ['finished', 'Watched to the end'], ['saved', 'Saved']]
+const STALL = { messaged: 'before the first message', asked: 'before the host pressed make', reelMade: 'while the reel was being made', opened: 'after the reel was made, before the person watched it', finished: 'part way through watching' }
+function worstStep(f) { let w = -1, wc = 2; FUNNEL.forEach(([k], i) => { if (i < 1 || i > 4) return; const prev = f[FUNNEL[i - 1][0]] || 0; if (prev < MIN_RATE) return; const c = (f[k] || 0) / prev; if (c < wc) { wc = c; w = i } }); return w }
+function funnelBox(f, cw, early) {
+  const useEarly = !f?.started && early?.started
+  const src = useEarly ? early : f
+  const head = `<div class="boxhead"><div><h2>From card to keepsake${useEarly ? '<span class="earlytag">Early read</span>' : ''}</h2><span class="sub">${useEarly ? `${ACT}cards still in their first 14 days, as they stand so far` : `${COH}${cohortName(cw)}`}</span></div><button class="info" title="Each step counts only if it happened within 14 days of the card starting, so every card is judged over the same time. Cards younger than 14 days aren't followed yet.">?</button></div>`
+  if (!src?.started) return `<div class="box">${head}<p class="empty">No cards in this window yet.</p></div>`
+  const top = src.started, worst = worstStep(src)
+  return `<div class="box">${head}
+    <div class="funnel">${FUNNEL.map(([k, l], i) => { const prev = i ? src[FUNNEL[i - 1][0]] || 0 : 0
+      return `<div class="fstep"><div class="t">${l}</div><div><div class="fig">${num(src[k] || 0)}</div><div class="p">${i ? `${pct(src[k] || 0, top)} of started` : '&nbsp;'}</div></div>
+      <div class="fbar"><i style="height:${Math.max(2, ((src[k] || 0) / top) * 100)}%"></i></div>
+      <div class="conv${i === worst ? ' drop' : ''}">${i ? `${prev >= MIN_RATE ? `${pct(src[k] || 0, prev)} of step before` : 'too few to compare'}${i === worst ? '<br><span class="tag">Biggest drop</span>' : ''}` : '&nbsp;'}</div></div>` }).join('')}</div>
+    <p class="note">${useEarly ? 'These cards are still young, so later steps will grow. The followed view takes over once cards are 14 days old.' : `${cw.inProgress ? `${plural(cw.inProgress, 'newer card is', 'newer cards are')} still in their first 14 days and not counted. ` : ''}"Watched to the end" is counted from Dec 2026, when tracking began.`}</p></div>`
+}
+
+// ── the story: what the numbers say, in plain sentences ──────────────────────────
+function story(r) {
+  const f = r.cohort || {}, out = []
+  if (f.started >= MIN_RATE) {
+    const done = (r.weeks || []).filter((w) => w.complete && w.started >= 1)
+    const rate = (ws) => { const s = ws.reduce((a, w) => a + w.started, 0); return s >= MIN_RATE ? ws.reduce((a, w) => a + w.watched, 0) / s : null }
+    const recent = rate(done.slice(-4)), before = rate(done.slice(-8, -4))
+    const trend = recent != null && before != null ? (Math.abs(recent - before) < 0.03 ? ', about the same as the month before' : recent > before ? `, up from ${Math.round(before * 100)}% the month before` : `, down from ${Math.round(before * 100)}% the month before`) : ''
+    out.push(`Of <b>${num(f.started)}</b> cards followed, <b>${pct(f.opened, f.started)}</b> became a reel the person watched within 14 days${trend}.`)
+    const w = worstStep(f)
+    if (w > 0) { const [k] = FUNNEL[w], prev = f[FUNNEL[w - 1][0]]; out.push(`Most cards stall ${STALL[k]}: <b>${num(prev - (f[k] || 0))}</b> of ${num(prev)} stopped there.`) }
+    const best = (r.moments || []).filter((m) => m.moment && m.started >= MIN_RATE).sort((a, b) => b.made / b.started - a.made / a.started)[0]
+    if (best) out.push(`<b>${e(momentName(best.moment))}</b> cards do best: ${pct(best.made, best.started)} became reels.`)
+  } else {
+    const firstFull = new Date(Date.parse(r.cohortWindow.to) + 14 * 86400e3)
+    out.push(`<span class="muted">Not enough cards have had their 14 days yet to tell the story. ${r.early?.started ? `${plural(r.early.started, 'card is', 'cards are')} in progress now: ${num(r.early.messaged)} have a message, ${num(r.early.opened)} reels watched so far.` : ''} A fuller read builds from ${dateOnly(firstFull.toISOString())}.</span>`)
+  }
+  const held = new Set((r.system || []).filter((x) => x.kind === 'reelmaker').flatMap((x) => x.cards))
+  const urgent = r.needs.filter((x) => x.reasons.some((y) => y.level === 1 && !(y.kind === 'stuck' && held.has(x.id)))).length
+  const sys = (r.system || []).filter((x) => x.level === 1).length
+  if (sys) out.push(`<b>${e(r.system[0].title)}</b>${sys > 1 ? ` and ${sys - 1} more system ${sys > 2 ? 'problems' : 'problem'}` : ''}: see above.`)
+  if (urgent) out.push(`<b>${num(urgent)}</b> ${urgent === 1 ? 'card needs' : 'cards need'} you urgently, listed below.`)
+  return `<div class="box"><div class="story">${out.map((x) => `<p>${x}</p>`).join('')}</div></div>`
+}
+
+// ── good moments ───────────────────────────────────────────────────────────────
+const GOOD = {
+  made: ['🎬', (g) => `${g.recipient}'s reel is made`, (g) => `${plural(g.n, 'message')} from friends`],
+  opened: ['💌', (g) => `${g.recipient} watched their reel`, (g) => `${plural(g.n, 'person', 'people')} showed up for them`],
+  finished: ['✨', (g) => `${g.recipient} watched it to the end`, (g) => `every one of ${plural(g.n, 'message')}`],
+  replied: ['💬', (g) => `${g.recipient} wrote a thank-you`, (g) => `to ${g.host} and everyone who took part`],
+  reacted: ['🎥', (g) => `${g.recipient} sent a video back`, () => 'everyone who took part can watch it'],
+  posted: ['📣', (g) => `${g.recipient}'s reel was shared`, () => 'posted to socials'],
+  saved: ['📥', (g) => `${g.recipient} saved their reel`, () => 'kept on their phone'],
+}
+function goodBox(r) {
+  const list = (r.good || []).filter((g) => GOOD[g.type])
+  return `<div class="box"><div class="boxhead"><div><h2>Good moments</h2><span class="sub">the last 14 days · first names only</span></div></div>
+    ${list.length ? `<div class="moments">${list.map((g) => { const [ic, t, d] = GOOD[g.type]; return `<button class="gm" data-open="${e(g.id)}"><span class="ic" aria-hidden="true">${ic}</span><span class="t">${e(t(g))}</span><span class="when">${ago(g.at)}</span><span class="d">${e(d(g))}</span></button>` }).join('')}</div>` : '<p class="empty">The first watched reels will show up here.</p>'}</div>`
+}
+
+// ── tracking health ──────────────────────────────────────────────────────────────
+const HEALTH = { created: 'Cards made', clip: 'Messages', sent: 'Reels asked for', made: 'Reels made', opened: 'Watched', halfway: 'Watched halfway', finished: 'Watched to the end', invite_view: 'Invite opens', saved: 'Saved', posted: 'Shared' }
+function healthHtml(h) {
+  const quiet = h.filter((x) => x.quiet)
+  return `<div class="boxhead" style="margin-top:18px"><div><h2>Tracking health</h2><span class="sub">${quiet.length ? `${plural(quiet.length, 'signal')} went quiet: check it's still being recorded` : 'every signal is coming in'}</span></div></div>
+    <div class="health">${h.map((x) => `<span class="hc ${x.quiet ? 'quiet' : x.last ? '' : 'none'}" title="${x.last ? `Last recorded ${e(when(x.last))}. ${num(x.n7)} in the last 7 days; usually about ${Math.round(x.perWeek)} a week.` : 'Not recorded yet'}">${HEALTH[x.type]} · ${x.last ? (x.quiet ? `nothing in 7 days (usually ${Math.round(x.perWeek)}/week)` : ago(x.last)) : 'not yet'}</span>`).join('')}</div>`
+}
+
+const METRICS = { created: ['Cards', 'new cards', 'cards', 'New cards per day'], clip: ['Messages', 'messages', 'n', 'Messages per day'], made: ['Reels', 'reels made', 'cards', 'Reels made per day'], opened: ['Watched', 'reels watched', 'cards', 'Reels watched per day'] }
+let metric = 'created'
+
+// ── views ────────────────────────────────────────────────────────────────────────
 const views = {
   async overview() {
-    const s = await call('/api/admin/stats')
-    const st = s.status || {}
-    const open = (st.open || 0), making = (st.queued || 0) + (st.stitching || 0), done = (st.ready || 0) + (st.sent || 0)
-    const tile = (n, label, warn) => `<div class="tile${warn && n ? ' warn' : ''}"><b>${n}</b><small>${label}</small></div>`
-    const max = Math.max(1, ...s.daily.map((d) => d.n))
-    const days = Array.from({ length: 14 }, (_, i) => new Date(Date.now() - (13 - i) * 86400e3).toISOString().slice(0, 10))
-    const byDay = Object.fromEntries(s.daily.map((d) => [d.day, d.n]))
-    $('#view').innerHTML = `
-      <div class="tiles">
-        ${tile(s.cards, 'cards made')}${tile(s.cards7, 'new this week')}${tile(s.hosts, 'hosts')}
-        ${tile(open, 'open for messages')}${tile(making, 'reels being made')}${tile(done, 'reels finished')}
-        ${tile(s.opened, 'reels watched')}${tile(s.messages, 'messages')}${tile(s.messages7, 'messages this week')}
-        ${tile(s.replies, 'thank-yous back')}${tile(s.optins, 'asked to hear back')}${tile(s.told, 'told it was opened')}${tile(s.reactions, 'videos sent back')}${tile(s.business, 'business cards')}${tile(mb(s.bytes), 'video stored now')}
-        ${tile(s.waiting, 'waiting on first email', true)}${tile(s.emailProblems30, 'email problems, 30 days', true)}
-        ${tile(st.failed || 0, 'reels that failed', true)}${tile(s.hidden, 'messages hidden', false)}
+    const d = await load(), r = d.data, a = r.activity || {}, prev = r.prev, f = r.cohort || {}, nw = r.now || {}
+    const n = days || 90
+    const kpis = [
+      ['created', 'New cards', a.created?.cards || 0, prev ? prev.created?.cards || 0 : null, '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M12 9v6M9 12h6"/>'],
+      ['clip', 'Messages', a.clip?.n || 0, prev ? prev.clip?.n || 0 : null, '<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'],
+      ['made', 'Reels made', a.made?.cards || 0, prev ? prev.made?.cards || 0 : null, '<rect x="6" y="3" width="12" height="18" rx="3"/><path d="m11 9 3 3-3 3z"/>'],
+      ['opened', 'Reels watched', a.opened?.cards || 0, prev ? prev.opened?.cards || 0 : null, '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'],
+    ]
+    const kindCount = (k, lvl) => r.needs.filter((x) => x.reasons.some((y) => y.kind === k && (!lvl || y.level === lvl))).length
+    const pipe = [
+      ['open', nw.open || 0, 'Open', 'collecting messages', ['empty', kindCount('empty'), 'no messages yet']],
+      ['queued', nw.making || 0, 'Being made', 'with the reel maker', ['stuck', kindCount('stuck'), 'stuck', 1]],
+      ['ready', nw.ready || 0, 'Made, not watched', 'not opened yet', ['unopened', kindCount('unopened'), 'waiting 2+ days']],
+      ['sent', nw.sent || 0, 'Watched', 'opened by the person', null],
+      ['failed', nw.failed || 0, 'Failed', 'need a retry', ['failed', kindCount('failed'), 'to retry', 1]],
+    ]
+    const here = pipe.reduce((x, p) => x + p[1], 0)
+    const weeks = r.weeks || []
+    const wk = (w) => new Date(`${w.week}T12:00:00`)
+    const main = f.started >= MIN_RATE ? pct(f.opened, f.started) : r.early?.started >= MIN_RATE ? pct(r.early.opened, r.early.started) : '–'
+    $('#view').innerHTML = `${hero('Overview', d)}
+      <div class="stack">
+      <div id="sysBox" class="stack">${systemHtml(r)}</div>
+      ${story(r)}
+      <div class="box" id="needsBox">${needsHtml(r)}</div>
+      <div class="grid mainrow">
+        <div class="box northstar"><div class="boxhead"><div><h2>Cards that became a watched reel</h2><span class="sub">${COH}within 14 days of starting, week by week</span></div><button class="info" title="The main number: of the cards started each week, how many became a reel the person watched within 14 days. Dashed weeks are still in progress.">?</button></div>
+          <div class="figline"><span class="hero-fig">${main}</span><span class="of">${f.started >= MIN_RATE ? `of ${plural(f.started, 'card')} followed, ${cohortName(r.cohortWindow)}` : r.early?.started >= MIN_RATE ? `early read: ${plural(r.early.started, 'card')} still in their first 14 days` : 'needs 5 or more cards to show a rate'}</span></div>
+          ${weeks.length ? chart(weeks.map((w) => (w.started ? (w.watched / w.started) * 100 : 0)), weeks.map((w) => wk(w).toLocaleDateString([], { month: 'short', day: 'numeric' })), '%', { height: 200, max: 100, fmt: (v) => `${Math.round(v)}%`, partial: weeks.map((w) => !w.complete),
+            tips: weeks.map((w) => `Week of ${wk(w).toLocaleDateString([], { month: 'short', day: 'numeric' })}`),
+            tipText: (i) => `Week of ${wk(weeks[i]).toLocaleDateString([], { month: 'short', day: 'numeric' })} · ${weeks[i].watched} of ${weeks[i].started} watched${weeks[i].complete ? '' : ' so far (in progress)'}` }) : '<p class="empty">No weeks yet.</p>'}
+          <p class="note">Solid weeks are complete. Dashed weeks are still inside their 14 days, so they'll rise.</p></div>
+        <div class="kpi2">${kpis.map(([k, l, v, before, icon]) => `<button class="box kpi${k === metric ? ' on' : ''}" data-metric="${k}" aria-pressed="${k === metric}"><span class="lbl"><i><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></i>${l}</span>
+          <span class="big">${num(v)}</span>${change(v, before)}${sparkline(seriesOf(r, k, METRICS[k][2], n))}</button>`).join('')}</div>
       </div>
-      ${funnelPanel('From card to thank-you, last 30 days', s.funnel30)}
-      ${funnelPanel('From card to thank-you, all time', s.funnelAll, `${s.repeatHosts} of ${s.hosts} hosts with a card right now have made more than one.`)}
-      <div class="panel"><h2>Cards made, last 14 days</h2>
-        <div class="bars">${days.map((d) => `<div style="height:${((byDay[d] || 0) / max) * 100}%"><span>${byDay[d] || ''}</span></div>`).join('')}</div>
-        <div class="bars-x">${days.map((d) => `<span>${d.slice(8)}</span>`).join('')}</div>
+      <div class="box"><div class="boxhead"><div><h2>Where cards are right now</h2><span class="sub">${plural(here, 'card')} still here · tap a step to see them</span></div></div>
+        ${here ? `<div class="stackbar" aria-hidden="true">${pipe.map(([k, v]) => v ? `<i class="${k === 'failed' ? 'bad' : ''}" style="flex:${v}"></i>` : '').join('')}</div>` : ''}
+        <div class="pipe">${pipe.map(([k, v, t, dsc, b]) => `<div class="step${k === 'failed' && v ? ' alert' : ''}" data-status="${k}" role="button" tabindex="0"><div class="fig">${num(v)}</div><div class="t">${t}</div><div class="d">${dsc}</div>${b && b[1] ? `<button class="badge2${b[3] ? ' l1' : ''}" data-needkind="${b[0]}">${num(b[1])} ${b[2]}</button>` : ''}</div>`).join('')}</div></div>
+      <div class="grid split">
+        <div class="box" id="activityBox"></div>
+        ${goodBox(r)}
       </div>
-      <div class="panel"><h2>Moments</h2><table><tbody>${s.moments.map((m) => `<tr><td>${e(m.moment)}</td><td style="text-align:right">${m.n}</td></tr>`).join('')}</tbody></table></div>`
+      ${funnelBox(f, r.cohortWindow, r.early)}
+      <div class="box"><div class="boxhead"><div><h2>Right now</h2><span class="sub">cards still here${withTest ? ', including test cards' : ''}; cards are deleted on schedule</span></div></div><div class="strip">
+        <div><b>${num(nw.cards)}</b>cards here</div><div><b>${num(nw.hosts)}</b>hosts</div><div><b>${num(nw.repeatHosts)}</b>hosts with 2+ cards</div>
+        <div><b>${num(nw.business)}</b>business cards</div><div><b>${mb(nw.bytes)}</b>video stored</div><div><b>${num(nw.hidden)}</b>messages hidden</div>
+        <div class="${nw.unconfirmed ? 'warnv' : ''}"><b>${num(nw.unconfirmed)}</b>unconfirmed host emails</div><div class="${nw.emailProblems30 ? 'warnv' : ''}"><b>${num(nw.emailProblems30)}</b>email problems, 30 days</div>
+      </div>${healthHtml(r.health || [])}
+      <div class="acts" style="margin:16px 0 0"><button class="btn outline" id="digestMe" title="The Monday email every admin gets, sent to just you now">Send me this week's digest</button></div></div>
+      </div>`
+    // only the part that changed is redrawn: the activity chart, or the attention list
+    const renderActivity = () => {
+      chartSet = chartSet.filter((c) => !c.activity)
+      const phone = window.innerWidth < 600, cn = phone ? Math.min(14, n) : n, cdays = dayList(n).slice(-cn)
+      const [, mUnit, field, title] = METRICS[metric], vals = seriesOf(r, metric, field, n).slice(-cn)
+      const before = chartSet.length
+      $('#activityBox').innerHTML = `<div class="boxhead"><div><h2>${title}</h2><span class="sub">${ACT}${cn < n ? `last ${cn} days` : days ? windowName() : 'last 90 days'} · your time</span></div>
+        <div class="seg" id="metric" role="group" aria-label="Chart">${Object.entries(METRICS).map(([k, [l]]) => `<button data-m="${k}" aria-pressed="${k === metric}" class="${k === metric ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+        <div class="chart-wrap">${chart(vals, cdays.map((x) => String(Number(x.slice(8)))), mUnit, { height: 240, fill: true, tips: cdays.map((x) => new Date(`${x}T12:00:00`).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })) })}</div>`
+      chartSet.slice(before).forEach((c) => { c.activity = true })
+      document.querySelectorAll('.kpi').forEach((k) => { k.classList.toggle('on', k.dataset.metric === metric); k.setAttribute('aria-pressed', k.dataset.metric === metric) })
+      drawCharts()
+    }
+    const renderNeeds = () => { const cur = load.last || r; $('#needsBox').innerHTML = needsHtml(cur); $('#sysBox').innerHTML = systemHtml(cur) }
+    load.last = r
+    renderActivity(); wireHero()
+    $('#view').onclick = async (ev) => {
+      const act = ev.target.closest('[data-act]'); if (act) { ev.stopPropagation(); try { await runAction(act, async () => { const fresh = await load(); load.last = fresh.data; renderNeeds() }) } catch { act.disabled = false } return }
+      const kf = ev.target.closest('[data-kind-filter]'); if (kf) { needKind = needKind === kf.dataset.kindFilter ? '' : kf.dataset.kindFilter; needAll = false; renderNeeds(); return }
+      if (ev.target.id === 'needsAll') { needAll = true; renderNeeds(); return }
+      const tg = ev.target.closest('[data-toggle]'); if (tg) { if (tg.dataset.toggle === 'fyi') showFyi = !showFyi; else showHandled = !showHandled; renderNeeds(); return }
+      if (ev.target.id === 'digestMe') { ev.target.disabled = true; try { await call('/api/admin/digest', { method: 'POST' }); toast(`Sent to ${me.email}.`) } catch {} ev.target.disabled = false; return }
+      const nk = ev.target.closest('[data-needkind]'); if (nk) { needKind = nk.dataset.needkind; needAll = false; renderNeeds(); $('#needsBox').scrollIntoView({ behavior: 'smooth', block: 'start' }); return }
+      const op = ev.target.closest('[data-open]'); if (op) { drawerList = op.closest('#needsBox') ? [...document.querySelectorAll('#needsBox [data-open]')].map((x) => x.dataset.open) : []; openCard(op.dataset.open); return }
+      const m = ev.target.closest('[data-m]'); if (m) { metric = m.dataset.m; renderActivity(); return }
+      const k = ev.target.closest('[data-metric]'); if (k) { metric = k.dataset.metric; renderActivity(); return }
+      const p = ev.target.closest('[data-status]'); if (p) { cardFilter = { statusIn: p.dataset.status }; show('cards') }
+    }
+    $('#view').onkeydown = (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('[data-status]')) { ev.preventDefault(); cardFilter = { statusIn: ev.target.dataset.status }; show('cards') } }
   },
 
-  async cards() {
-    $('#view').innerHTML = `<div class="filters">
-        <input id="q" placeholder="Search host email, host name, who it's for, or card id">
-        <select id="st"><option value="">All</option><option value="email">Email trouble</option><option>open</option><option>queued</option><option>stitching</option><option>ready</option><option>sent</option><option>failed</option><option>expired</option></select>
-      </div><div class="panel" id="list"><p class="muted">Loading…</p></div>`
-    const load = async () => {
-      const r = await call(`/api/admin/cards?q=${encodeURIComponent($('#q').value.trim())}&status=${$('#st').value}`)
-      $('#list').innerHTML = r.cards.length ? `<table><thead><tr><th>Made</th><th>For</th><th>Host</th><th>Email</th><th>Status</th><th>Messages</th><th>Moment</th></tr></thead><tbody>
-        ${r.cards.map((c) => `<tr class="click" data-id="${e(c.id)}"><td title="${e(c.created_at)}">${ago(c.created_at)}</td><td><b>${e(c.recipient_name)}</b></td>
-          <td>${e(c.host_name)}<div class="muted-s">${e(c.host_email)}</div></td><td>${pill(c.email_state)}</td><td>${pill(c.status)}${c.stitch_error ? ' ⚠️' : ''}</td>
-          <td>${c.messages}${c.hidden ? ` <span class="muted-s">+${c.hidden} hidden</span>` : ''}</td><td>${e(c.moment)}${c.account_type === 'business' ? ' · biz' : ''}</td></tr>`).join('')}
-        </tbody></table>` : '<p class="muted">No cards match.</p>'
+  async insights() {
+    const d = await load(), r = d.data, a = r.activity || {}, f = r.cohort || {}, early = r.early || {}, cw = r.cohortWindow, ch = r.choices || {}, t = r.timing || {}, rl = r.reels || {}
+    const plays = (a.opened?.n || 0) + (a.guest_view?.n || 0)
+    const reach = [[rl.reels, 'reels made'], [rl.messages, 'messages recorded'], [rl.reels ? (rl.messages / rl.reels).toFixed(1) : '–', 'messages per reel'],
+      [Math.round((rl.seconds || 0) / 60), 'minutes of video'], [plays, 'plays'], [a.opened?.cards || 0, 'watched by the person'], [a.finished?.cards || 0, 'watched to the end'], [a.posted?.cards || 0, 'shared to socials']]
+    let sortKey = sessionStorage.getItem('churpie:admin:msort') || 'started', asc = false
+    const used = new Set((r.songs || []).map((x) => x.song)), unused = (catalog.songs || []).filter((x) => !used.has(x.id))
+    const sizes = [['1', rl.b1], ['2–4', rl.b2], ['5–9', rl.b5], ['10–19', rl.b10], ['20+', rl.b20]].map(([l, v]) => [l, v || 0])
+    const coh = `<span class="sub">${COH}${cohortName(cw)}</span>`
+    const hbars = (rows, nameOf, attr, total) => rows.map((x) => { const id = x.song ?? x.vibe
+      return `<button class="hb" data-${attr}="${e(id || '-')}"><span>${e(nameOf(id))}</span><span class="track"><i style="width:${total ? (x.cards / total) * 100 : 0}%"></i></span><span class="v"><b>${x.cards}</b> · ${pct(x.made, x.cards)} made</span></button>` }).join('')
+    const ofRow = (l, v, of, ofLabel) => `<div class="of-row"><span>${l}</span><span class="v">${typeof v === 'number' ? num(v) : v}</span><small>${of == null ? '' : `of ${num(of)} ${ofLabel}${of >= MIN_RATE ? ` · ${pct(v, of)}` : ''}`}</small></div>`
+    const timeTile = (st, l) => `<div class="tile"><b class="${st.n < MIN_RATE ? 'few' : ''}">${st.n < MIN_RATE ? '–' : span(st.median)}</b><small>${l}</small><small>${st.n < MIN_RATE ? `only ${st.n} so far` : `typical of ${num(st.n)}`}</small></div>`
+    const firstFull = dateOnly(new Date(Date.now() + 14 * 86400e3).toISOString())
+    const collecting = (what) => `<div class="collect"><span class="ring" aria-hidden="true"></span><div><b>Collecting.</b> ${what} are counted from Dec 2026. Followed numbers fill in as those cards reach 14 days; the first arrive around ${firstFull}.</div></div>`
+    // spread and watching: followed numbers if there are any, else an early read from cards still in progress, else "collecting"
+    const pick = (has) => has(f) ? { s: f, label: coh, early: false } : has(early) ? { s: early, label: `<span class="sub">${ACT}cards still in their first 14 days, so far</span>`, early: true } : null
+    const spread = pick((x) => (x.invitesTracked || 0) > 0)
+    const watch = pick((x) => (x.halfway || 0) + (x.finished || 0) > 0)
+    const W = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], hr = (h) => h === 0 ? '12am' : h < 12 ? `${h}am` : h === 12 ? '12pm' : `${h - 12}pm`
+    const heat = (type, title, unit) => {
+      const g = Array(168).fill(0); for (const x of r.heat || []) if (x.type === type) g[x.wd * 24 + x.h] += x.n
+      const max = Math.max(1, ...g), total = g.reduce((p, q) => p + q, 0), best = g.indexOf(Math.max(...g))
+      const head = `<div class="boxhead"><div><h2>${title}</h2><span class="sub">${ACT}${windowName()} · your time</span></div></div>`
+      if (!total) return `<div class="box">${head}<p class="empty">Nothing in this window yet.</p></div>`
+      if (total < 40) return `<div class="box">${head}${chart(W.map((_, i) => g.slice(i * 24, i * 24 + 24).reduce((p, q) => p + q, 0)), W, unit, { height: 170, every: 1 })}<p class="note">${plural(total, one(unit), unit)} so far. The hour-by-hour view appears at 40 or more.</p></div>`
+      const shade = (v) => `rgba(11,108,120,${(0.22 + 0.78 * v / max).toFixed(2)})`
+      return `<div class="box">${head}<div class="heat" role="img" aria-label="${e(title)}, busiest ${W[Math.floor(best / 24)]} around ${hr(best % 24)}"><span></span>${Array.from({ length: 24 }, (_, h) => `<span>${h % 6 === 0 ? hr(h) : ''}</span>`).join('')}
+        ${W.map((w, di) => `<span class="wd">${w}</span>${g.slice(di * 24, di * 24 + 24).map((v, h) => `<i title="${w} ${hr(h)} · ${v}" style="${v ? `background:${shade(v)}` : ''}"></i>`).join('')}`).join('')}</div>
+        <div class="legend"><span>None</span><i style="background:var(--line-2)"></i><span>Few</span><i style="background:${shade(1)}"></i><i style="background:${shade(max / 2)}"></i><i style="background:${shade(max)}"></i><span>Most (${max})</span><span>· busiest ${W[Math.floor(best / 24)]} around ${hr(best % 24)}</span></div></div>`
     }
-    let t; $('#q').oninput = () => { clearTimeout(t); t = setTimeout(load, 300) }
-    $('#st').onchange = load
-    $('#list').onclick = (ev) => { const r = ev.target.closest('[data-id]'); if (r) openCard(r.dataset.id) }
-    load()
+    const sec = (id, title, keyHtml) => `<div class="sechead section" id="s-${id}"><h2>${title}</h2>${keyHtml ? `<span class="key">${keyHtml}</span>` : ''}</div>`
+    const render = () => {
+      chartSet = []
+      const ms = [...(r.moments || [])].sort((x, y) => { const vx = sortKey === 'moment' ? momentName(x.moment) : (x[sortKey] ?? -1), vy = sortKey === 'moment' ? momentName(y.moment) : (y[sortKey] ?? -1); return (vx > vy ? 1 : vx < vy ? -1 : 0) * (asc ? 1 : -1) })
+      const th = (k, l, isNum = true) => `<th class="sort${isNum ? ' n' : ''}" aria-sort="${sortKey === k ? (asc ? 'ascending' : 'descending') : 'none'}"><button data-sort="${k}">${l}</button></th>`
+      const cell = (v, of) => `<td class="n">${num(v)}<span class="pc">${of == null ? '' : pct(v, of)}</span></td>`
+      const ss = spread?.s, ws = watch?.s
+      $('#view').innerHTML = `${hero('Insights', d)}
+        ${(r.system || []).length ? `<div class="stack" style="margin-bottom:16px">${systemHtml(r)}</div>` : ''}
+        <nav class="secnav" aria-label="Insights sections">${[['reach', 'Reach'], ['spread', 'Spread'], ['watching', 'Watching'], ['content', 'Content'], ['hosts', 'Hosts'], ['timing', 'Timing'], ['defs', 'What it means']].map(([id, l]) => `<a href="#s-${id}" data-sec="${id}">${l}</a>`).join('')}</nav>
+
+        ${sec('reach', 'Reach', `<b>${num(plays)}</b>plays, ${windowName()}`)}
+        <div class="box"><div class="boxhead"><div><h2>For a sponsor</h2><span class="sub">${ACT}${windowName()}, including cards already deleted${withTest ? ', and our test cards' : ''}</span></div><button class="btn outline" id="copyReach">Copy these numbers</button></div>
+          <div class="tiles">${reach.map(([v, l]) => `<div class="tile"><b>${typeof v === 'number' ? num(v) : v}</b><small>${l}</small></div>`).join('')}</div>
+          <p class="note">Plays count every time the person or a friend watches, never an admin preview or the host's own browser. Messages are counted, not people: someone on three cards counts three times.</p></div>
+
+        ${sec('spread', 'Spread', f.started >= MIN_RATE ? `<b>${pct(f.healthy, f.started)}</b>had a healthy start` : '')}
+        <div class="box"><div class="boxhead"><div><h2>How cards spread${spread?.early ? '<span class="earlytag">Early read</span>' : ''}</h2>${spread ? spread.label : coh}</div><button class="info" title="Invite opens are counted once per phone, checked on the server too. The host's own visits aren't counted.">?</button></div>
+          ${ofRow('Healthy start (3+ messages in 48 hours)', f.healthy || 0, f.started || 0, 'started')}
+          ${ofRow('Got at least one message within 14 days', f.messaged || 0, f.started || 0, 'started')}
+          ${ss ? `${ofRow('Invite opens per card', (ss.inviteViews / ss.invitesTracked).toFixed(1), null)}${ofRow('Messages per invite open', ss.inviteViews ? (ss.inviteMessages / ss.inviteViews).toFixed(2) : '–', null)}<p class="note">Invite opens tracked on ${plural(ss.invitesTracked, 'card')}.${spread.early ? ' Early read: these cards are still young.' : ''}</p>` : collecting('Invite opens')}</div>
+        <details class="more"><summary>Where cards get stuck</summary><div class="stack"><div class="box"><div class="boxhead"><div><h2>Where cards get stuck</h2>${coh}</div></div>
+          ${ofRow('Reel failed at least once', f.failed || 0, f.asked || 0, 'asked for')}${ofRow('Reopened to edit', f.reopened || 0, f.reelMade || 0, 'reels made')}
+          ${ofRow('Went quiet (30 days, nothing new)', f.quiet || 0, f.started || 0, 'started')}${ofRow('Deleted without a reel', f.deletedNoReel || 0, f.started || 0, 'started')}</div></div></details>
+
+        ${sec('watching', 'Watching', ws && ws.opened >= MIN_RATE ? `<b>${pct(ws.finished, ws.opened)}</b>watched to the end${watch.early ? ' (early read)' : ''}` : '')}
+        <div class="box"><div class="boxhead"><div><h2>How reels are watched${watch?.early ? '<span class="earlytag">Early read</span>' : ''}</h2>${watch ? watch.label : coh}</div><button class="info" title="Counted on the person's own phone, never the host's or an admin's preview.">?</button></div>
+          ${ofRow('Watched by the person', (ws || f).opened || 0, (ws || f).reelMade || 0, 'reels made')}
+          ${ws ? `${ofRow('Watched at least halfway', ws.halfway || 0, ws.opened || 0, 'watched')}${ofRow('Watched to the end', ws.finished || 0, ws.opened || 0, 'watched')}` : collecting('Halfway and to-the-end')}
+          ${ofRow('Saved to their phone', (ws || f).saved || 0, (ws || f).opened || 0, 'watched')}${ofRow('Shared to socials', (ws || f).posted || 0, (ws || f).opened || 0, 'watched')}</div>
+        <details class="more"><summary>After the reel</summary><div class="stack"><div class="box"><div class="boxhead"><div><h2>After the reel</h2>${coh}</div></div>
+          ${ofRow('Thank-you written back', f.thanked || 0, f.opened || 0, 'watched')}${ofRow('Video sent back', f.reacted || 0, f.opened || 0, 'watched')}
+          ${ofRow('Friends told it was watched', f.told || 0, f.optins || 0, 'who asked')}${ofRow('Kept longer', f.extended || 0, f.reelMade || 0, 'reels made')}</div></div></details>
+
+        ${sec('content', 'Content', (() => { const best = (r.moments || []).filter((m) => m.moment && m.started >= MIN_RATE).sort((x, y) => y.made / y.started - x.made / x.started)[0]; return best ? `best moment <b style="margin-left:6px">${e(momentName(best.moment))}</b>` : '' })())}
+        <div class="box"><div class="boxhead"><div><h2>Moments</h2>${coh}</div><span class="sub">tap a row to see those cards</span></div>
+          <div class="tbl"><table><thead><tr>${th('moment', 'Moment', false)}${th('started', 'Cards')}${th('messaged', 'Got a message')}${th('made', 'Reel made')}${th('opened', 'Watched')}${th('posted', 'Shared')}${th('avgMessages', 'Messages per reel')}</tr></thead>
+          <tbody>${ms.map((m) => `<tr class="${m.moment ? 'click' : ''}${m.started < MIN_RATE ? ' few' : ''}" ${m.moment ? `data-moment="${e(m.moment)}" tabindex="0"` : ''}><td>${e(momentName(m.moment))}</td><td class="n">${num(m.started)}</td>
+            ${cell(m.messaged, m.started)}${cell(m.made, m.started)}${cell(m.opened, m.made)}${cell(m.posted, null)}<td class="n">${m.avgMessages ?? '–'}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">No cards old enough to follow in this window. Try 90 days or All time.</td></tr>'}</tbody></table></div>
+          <p class="note">Percentages appear once there are ${MIN_RATE} or more; faded rows are too small to compare. Small groups? Try 90 days or All time.</p></div>
+        <div class="box"><div class="boxhead"><div><h2>Songs</h2>${coh}</div></div><div class="hbars">${hbars(r.songs || [], songName, 'song', ch.cards) || '<p class="empty">None yet.</p>'}</div>
+          ${unused.length && ch.cards ? `<p class="note">Not picked (${unused.length}):</p><div class="songchips">${unused.map((x) => `<span>${e(x.label)}</span>`).join('')}</div>` : ''}
+          <p class="note">"Made" shows how often cards with each song became a reel within 14 days. It describes those hosts; it doesn't prove a song helps.</p></div>
+        <details class="more"><summary>Looks, what hosts use, and messages per reel</summary><div class="stack">
+          <div class="grid g2">
+            <div class="box"><div class="boxhead"><div><h2>Looks</h2>${coh}</div></div><div class="hbars">${hbars(r.looks || [], lookName, 'vibe', ch.cards) || '<p class="empty">None yet.</p>'}</div></div>
+            <div class="box"><div class="boxhead"><div><h2>What hosts use</h2>${coh}</div></div><div class="hbars">
+              ${[['Chose their own song', ch.song], ['Added a cover photo', ch.photo], ['Designed the cover', ch.design], ['30-second messages', ch.long], ['Signed in with Google', ch.google], ['Business email', ch.business]]
+                .map(([l, v]) => `<div class="hb"><span>${l}</span><span class="track"><i style="width:${ch.cards ? ((v || 0) / ch.cards) * 100 : 0}%"></i></span><span class="v"><b>${num(v || 0)}</b> · ${pct(v || 0, ch.cards)}</span></div>`).join('')}</div>
+              <p class="note">Of ${plural(ch.cards || 0, 'card')}. Reel made with their own song: ${pct(ch.songMade, ch.song)}; with the reel maker's pick: ${pct(ch.noSongMade, (ch.cards || 0) - (ch.song || 0))}.</p></div>
+          </div>
+          <div class="box"><div class="boxhead"><div><h2>Messages per reel</h2><span class="sub">${ACT}${plural(rl.reels || 0, 'reel')} made, ${windowName()}</span></div></div>
+            ${rl.reels ? `${chart(sizes.map((x) => x[1]), sizes.map((x) => x[0]), 'reels', { height: 180, every: 1, tips: sizes.map((x) => `${x[0]} messages`) })}<p class="note">${num(rl.videos)} videos, ${num(rl.notes)} written notes, ${num(rl.hidden)} hidden by hosts. Biggest reel: ${rl.most || 0} messages.</p>` : '<p class="empty">No reels made in this window yet.</p>'}</div>
+        </div></details>
+
+        ${sec('hosts', 'Hosts', (() => { const cutoff = new Date(Date.now() - 60 * 86400e3).toISOString().slice(0, 7); const m = (r.hostMonths || []).find((x) => x.hosts >= MIN_RATE && x.month <= cutoff); return m ? `<b>${pct(m.returned, m.hosts)}</b>of ${new Date(`${m.month}-15T12:00:00`).toLocaleDateString([], { month: 'long' })} hosts came back` : '' })())}
+        <div class="box"><div class="boxhead"><div><h2>Do hosts come back?</h2><span class="sub">hosts by the month of their first card</span></div><button class="info" title="Hosts are matched by a one-way key made from their email; the email itself isn't kept. Counts begin with cards still here in Dec 2026.">?</button></div>
+          ${(r.hostMonths || []).length ? `<div class="tbl"><table><thead><tr><th>First card</th><th class="n">Hosts</th><th class="n">Made another</th><th class="n">Cards</th></tr></thead><tbody>
+            ${r.hostMonths.map((m) => `<tr class="${m.hosts < MIN_RATE ? 'few' : ''}"><td>${new Date(`${m.month}-15T12:00:00`).toLocaleDateString([], { month: 'long', year: 'numeric' })}</td><td class="n">${num(m.hosts)}</td><td class="n">${num(m.returned)}<span class="pc">${pct(m.returned, m.hosts)}</span></td><td class="n">${num(m.cards)}</td></tr>`).join('')}</tbody></table></div>
+            <p class="note">Recent months always look lower: those hosts haven't had long to come back.</p>` : '<p class="empty">Not enough hosts yet.</p>'}</div>
+
+        ${sec('timing', 'Timing', t.firstMessage?.n >= MIN_RATE ? `first message in <b style="margin-left:6px">${span(t.firstMessage.median)}</b>` : '')}
+        <div class="box"><div class="boxhead"><div><h2>How long each step takes</h2>${coh}</div></div>
+          <div class="tiles">${timeTile(t.firstMessage || {}, 'card made → first message')}${timeTile(t.askedForReel || {}, 'card made → host asks for the reel')}${timeTile(t.reelMaking || {}, 'asked → reel ready')}${timeTile(t.firstOpen || {}, 'reel ready → the person watches')}</div>
+          <p class="note">The middle card's time. A long "reel ready → watches" means hosts wait to send the link, or forget: Overview's "Not watched" filter shows who, and a nudge is one tap.</p></div>
+        <details class="more"><summary>When hosts and friends show up</summary><div class="stack">
+          ${heat('created', 'When hosts make cards', 'cards')}${heat('clip', 'When friends send messages', 'messages')}
+        </div></details>
+
+        <div class="section" id="s-defs" style="margin-top:28px"><div class="box"><details class="defs" open><summary>What each number means</summary><dl>
+          <dt>Activity</dt><dd>Things that happened in the chosen window, whenever the card began. Used for counts: new cards, messages, reels made, plays.</dd>
+          <dt>Followed 14 days</dt><dd>Cards started in the window, and what happened within 14 days of each one starting, so every card is judged over the same time. Cards younger than 14 days aren't followed yet. Used for every rate.</dd>
+          <dt>Early read</dt><dd>Cards still in their first 14 days, as they stand so far. Shown when there aren't followed cards yet; later steps will grow.</dd>
+          <dt>Main number</dt><dd>Cards that became a reel the person watched within 14 days of starting.</dd>
+          <dt>Message</dt><dd>One video or written note from one person. Re-recording replaces it and isn't counted again (from Dec 2026).</dd>
+          <dt>Plays</dt><dd>Every time the person or a friend watches. Admin previews and the host's own browser aren't counted.</dd>
+          <dt>Watched</dt><dd>The person the reel is for opened it on their own phone.</dd>
+          <dt>Healthy start</dt><dd>Three or more messages within the card's first 48 hours.</dd>
+          <dt>Invite open</dt><dd>A friend opened the invite page, once per phone (checked on the server too, from Dec 2026).</dd>
+          <dt>Test cards</dt><dd>Cards whose host is on the admin list or INTERNAL_EMAILS, or uses a domain in INTERNAL_DOMAINS. Left out unless "Include our test cards" is on.</dd>
+          <dt>Percentages</dt><dd>Shown only when there are ${MIN_RATE} or more to divide by. Changes under 20 show the actual difference.</dd>
+          <dt>Days</dt><dd>Your time zone (${e(Intl.DateTimeFormat().resolvedOptions().timeZone || '')}).</dd>
+        </dl></details></div></div>`
+      wireHero(); drawCharts()
+      // highlight the section in view
+      const links = [...document.querySelectorAll('.secnav a')]
+      const io = new IntersectionObserver((ents) => { for (const en of ents) if (en.isIntersecting) links.forEach((l) => l.classList.toggle('on', `s-${l.dataset.sec}` === en.target.id)) }, { rootMargin: '-90px 0px -70% 0px' })
+      document.querySelectorAll('.section').forEach((s) => io.observe(s))
+      const go = (el) => {
+        if (el.dataset.moment) { cardFilter = { moment: el.dataset.moment }; show('cards'); return true }
+        if (el.dataset.song) { cardFilter = { song: el.dataset.song }; show('cards'); return true }
+        if (el.dataset.vibe) { cardFilter = { vibe: el.dataset.vibe === '-' ? '' : el.dataset.vibe }; show('cards'); return true }
+      }
+      $('#view').onclick = async (ev) => {
+        const act = ev.target.closest('[data-act]'); if (act) { try { await runAction(act, () => show('insights', { keepScroll: true })) } catch { act.disabled = false } return }
+        const sa = ev.target.closest('.secnav a'); if (sa) { ev.preventDefault(); document.getElementById(`s-${sa.dataset.sec}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return }
+        const s2 = ev.target.closest('[data-sort]'); if (s2) { const k = s2.dataset.sort; asc = sortKey === k ? !asc : k === 'moment'; sortKey = k; sessionStorage.setItem('churpie:admin:msort', k); const y = window.scrollY; render(); window.scrollTo(0, y); document.querySelector(`[data-sort="${k}"]`)?.focus(); return }
+        const el = ev.target.closest('[data-moment],[data-song],[data-vibe]'); if (el && go(el)) return
+        if (ev.target.id === 'copyReach') {
+          const range = days ? `${dateOnly(r.window.from)} – ${dateOnly(r.window.to)}` : `all time, to ${dateOnly(r.window.to)}`
+          await navigator.clipboard.writeText(`churpie, ${range}\n${reach.map(([v, l]) => `${typeof v === 'number' ? num(v) : v} ${l}`).join(' · ')}\n\nPlays: every time the person a reel is for, or a friend, watches it. Messages: one video or written note from one person. Test cards are left out.`); toast('Copied, with the dates and what each number means.')
+        }
+      }
+      $('#view').onkeydown = (ev) => { if (ev.key === 'Enter' && ev.target.matches('tr[data-moment]')) go(ev.target) }
+    }
+    render()
+  },
+  async cards() {
+    const f = cardFilter; cardFilter = {}
+    const chipsFor = () => [['moment', f.moment && `Moment: ${momentName(f.moment)}`], ['song', f.song && `Song: ${f.song === '-' ? 'picked by the reel maker' : songName(f.song)}`], ['vibe', f.vibe && `Look: ${lookName(f.vibe)}`]].filter(([, l]) => l)
+    $('#view').innerHTML = `<div class="pagehead"><h1>Cards</h1><span class="muted-s">Newest first · up to 200</span></div>
+      <div class="filters"><input type="search" id="q" aria-label="Search cards" placeholder="Search host email, host name, who it's for, or card id">
+        <select id="st" aria-label="Status"><option value="">Every status</option><option value="email">Email trouble</option>${['open', 'queued', 'stitching', 'ready', 'sent', 'failed'].map((s) => `<option value="${s}">${STATUS[s]}</option>`).join('')}</select>
+        <span id="fchips" class="chips" style="margin:0"></span></div><div class="box" id="list"><div class="skel" style="height:300px"></div></div>`
+    $('#st').value = f.statusIn || ''
+    if (f.q) $('#q').value = f.q
+    const load2 = async () => {
+      $('#fchips').innerHTML = chipsFor().map(([k, l]) => `<button class="chip on x" data-clear="${k}" aria-label="Remove filter ${e(l)}">${e(l)}</button>`).join('')
+      const base = { q: $('#q').value.trim(), moment: f.moment || '', song: f.song || '', vibe: f.vibe || '' }
+      let { cards } = await call(`/api/admin/cards?${new URLSearchParams({ ...base, status: $('#st').value })}`)
+      if ($('#st').value === 'queued') cards = [...(await call(`/api/admin/cards?${new URLSearchParams({ ...base, status: 'stitching' })}`)).cards, ...cards]
+      $('#list').innerHTML = cards.length ? `<div class="tbl"><table><thead><tr><th>For</th><th>Made</th><th>Host</th><th>Host email</th><th>Status</th><th class="n">Messages</th><th>Moment</th></tr></thead><tbody>
+        ${cards.map((c) => `<tr class="click" tabindex="0" data-id="${e(c.id)}"><td><b>${e(c.recipient_name)}</b></td><td title="${e(when(c.created_at))}">${ago(c.created_at)}</td>
+          <td>${e(c.host_name)}<div class="muted-s">${e(c.host_email)}</div></td><td>${email(c.email_state)}</td><td>${status(c.status)}${c.stitch_error ? ` <span class="pill s-failed" title="${e(c.stitch_error)}">error</span>` : ''}</td>
+          <td class="n">${num(c.messages)}${c.hidden ? ` <span class="muted-s">+${c.hidden} hidden</span>` : ''}</td><td>${e(momentName(c.moment))}${c.account_type === 'business' ? ' · business' : ''}</td></tr>`).join('')}
+        </tbody></table></div><p class="note">${plural(cards.length, 'card')}.</p>` : '<p class="empty">No cards match.</p>'
+    }
+    let tm; $('#q').oninput = () => { clearTimeout(tm); tm = setTimeout(load2, 300) }
+    $('#st').onchange = load2
+    const openRow = (r) => { drawerList = [...document.querySelectorAll('#list tr[data-id]')].map((x) => x.dataset.id); openCard(r.dataset.id) }
+    $('#view').onclick = (ev) => { const c = ev.target.closest('[data-clear]'); if (c) { delete f[c.dataset.clear]; load2(); return } const r = ev.target.closest('tr[data-id]'); if (r) openRow(r) }
+    $('#view').onkeydown = (ev) => { if (ev.key === 'Enter' && ev.target.matches('tr[data-id]')) openRow(ev.target) }
+    load2()
   },
 
   async hosts() {
     const r = await call('/api/admin/hosts')
-    $('#view').innerHTML = `<div class="panel"><p class="muted-s" style="margin-top:0">Hosts are the people who make cards. Nobody makes an account: a host is their email, typed in or confirmed by Google. Tap one to see their cards.</p>
-      <table><thead><tr><th>Email</th><th>Name</th><th>Cards</th><th>Reels</th><th>Type</th><th>First</th><th>Latest</th></tr></thead><tbody>
-      ${r.hosts.map((h) => `<tr class="click" data-q="${e(h.email)}"><td>${e(h.email)}</td><td>${e(h.name)}</td><td>${h.cards}</td><td>${h.reels}</td><td>${e(h.type)}</td><td>${when(h.first)}</td><td>${ago(h.last)}</td></tr>`).join('')}
-      </tbody></table></div>`
-    $('#view').onclick = async (ev) => { const r2 = ev.target.closest('[data-q]'); if (!r2) return; $('#view').onclick = null; show('cards'); setTimeout(() => { $('#q').value = r2.dataset.q; $('#q').dispatchEvent(new Event('input')) }, 50) }
+    $('#view').innerHTML = `<div class="pagehead"><h1>Hosts</h1><span class="muted-s">${plural(r.hosts.length, 'host')} with a card here now</span></div>
+      <div class="box"><p class="note" style="margin:0 0 10px">Nobody makes an account: a host is their email, typed in or confirmed by Google. Tap one to see their cards.</p>
+      <div class="tbl"><table><thead><tr><th>Email</th><th>Name</th><th class="n">Cards</th><th class="n">Reels</th><th>Type</th><th>First</th><th>Latest</th></tr></thead><tbody>
+      ${r.hosts.map((h) => `<tr class="click" tabindex="0" data-q="${e(h.email)}"><td>${e(h.email)}</td><td>${e(h.name)}</td><td class="n">${num(h.cards)}</td><td class="n">${num(h.reels)}</td><td>${e(h.type)}</td><td>${dateOnly(h.first)}</td><td>${ago(h.last)}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">No hosts yet.</td></tr>'}
+      </tbody></table></div></div>`
+    const go = (r2) => { cardFilter = { q: r2.dataset.q }; show('cards') }
+    $('#view').onclick = (ev) => { const r2 = ev.target.closest('[data-q]'); if (r2) go(r2) }
+    $('#view').onkeydown = (ev) => { if (ev.key === 'Enter' && ev.target.matches('[data-q]')) go(ev.target) }
   },
 
   async messages() {
-    $('#view').innerHTML = `<div class="filters"><label class="muted-s" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="fl" style="min-width:0;flex:none"> Only flagged or hidden</label></div><div class="panel" id="list"></div>`
-    const load = async () => {
+    $('#view').innerHTML = `<div class="pagehead"><h1>Messages</h1><label class="muted-s" style="display:flex;gap:6px;align-items:center;font-size:var(--t-m)"><input type="checkbox" id="fl"> Only flagged or hidden</label></div><div class="box" id="list"><div class="skel" style="height:300px"></div></div>`
+    const load2 = async () => {
       const r = await call(`/api/admin/messages${$('#fl').checked ? '?flagged=1' : ''}`)
-      $('#list').innerHTML = `<p class="muted-s" style="margin-top:0">Contributors leave a name, not an email. Flags are set automatically when the video is made (too quiet, too dark, too short, no name said). Hosts can hide any message from their board.</p>
-        <table><thead><tr><th>When</th><th>From</th><th>Card</th><th>Type</th><th>Flags</th><th>Status</th></tr></thead><tbody>
-        ${r.messages.map((m) => `<tr class="click" data-id="${e(m.card_id)}"><td>${ago(m.created_at)}</td><td><b>${e(m.contributor_name)}</b><div class="muted-s">${e(m.location)}</div></td>
-          <td>for ${e(m.recipient_name)}<div class="muted-s">by ${e(m.host_name)}</div></td><td>${m.kind === 'text' ? `note: <span class="muted-s">${e(m.text)}</span>` : `video${m.duration ? ` · ${Math.round(m.duration)}s` : ''}`}</td>
-          <td>${m.flags.map(pill).join(' ')}</td><td>${pill(m.status)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nothing here.</td></tr>'}
-        </tbody></table>`
+      $('#list').innerHTML = `<p class="note" style="margin:0 0 10px">Contributors leave a name, not an email. Flags are set when the video is made (too quiet, too dark, too short, no name said). Hosts can hide any message.</p>
+        <div class="tbl"><table><thead><tr><th>From</th><th>When</th><th>Card</th><th>Type</th><th>Flags</th><th>Status</th></tr></thead><tbody>
+        ${r.messages.map((m) => `<tr class="click" tabindex="0" data-id="${e(m.card_id)}"><td><b>${e(m.contributor_name)}</b><div class="muted-s">${e(m.location)}</div></td><td>${ago(m.created_at)}</td>
+          <td>for ${e(m.recipient_name)}<div class="muted-s">by ${e(m.host_name)}</div></td><td>${m.kind === 'text' ? `note <span class="muted-s">${e(m.text)}</span>` : `video${m.duration ? ` · ${Math.round(m.duration)}s` : ''}`}</td>
+          <td>${m.flags.map(flag).join(' ')}</td><td>${status(m.status === 'ready' ? '' : m.status)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Nothing here.</td></tr>'}
+        </tbody></table></div>`
     }
-    $('#fl').onchange = load
-    $('#list').onclick = (ev) => { const r = ev.target.closest('[data-id]'); if (r) openCard(r.dataset.id) }
-    load()
+    $('#fl').onchange = load2
+    $('#view').onclick = (ev) => { const r = ev.target.closest('tr[data-id]'); if (r) { drawerList = []; openCard(r.dataset.id) } }
+    $('#view').onkeydown = (ev) => { if (ev.key === 'Enter' && ev.target.matches('tr[data-id]')) { drawerList = []; openCard(ev.target.dataset.id) } }
+    load2()
   },
 
   async emails() {
     const r = await call('/api/admin/emails')
-    const label = { email_bounced: 'bounced', email_complained: 'spam report', email_changed: 'address changed' }
-    $('#view').innerHTML = `<div class="panel"><p class="muted-s" style="margin-top:0">Bounces and spam reports come from Resend. "Address changed" is a host (or you) fixing it. Tap a row to fix or resend.</p>
-      <table><thead><tr><th>When</th><th>What</th><th>Card for</th><th>Host</th><th>Email now</th><th>Card</th></tr></thead><tbody>
-      ${r.events.map((x) => `<tr class="click" data-id="${e(x.card_id)}"><td>${ago(x.at)}</td><td>${pill(label[x.type])}</td><td>${e(x.recipient_name)}</td><td>${e(x.host_name)}</td><td>${e(x.host_email)}</td><td>${pill(x.status)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No email problems. Nice.</td></tr>'}
-      </tbody></table></div>`
-    $('#view').onclick = (ev) => { const r2 = ev.target.closest('[data-id]'); if (r2) openCard(r2.dataset.id) }
+    const what = { email_bounced: 'bounced', email_complained: 'spam report', email_changed: 'confirmed' }
+    const lbl = { email_bounced: 'Bounced', email_complained: 'Spam report', email_changed: 'Address changed' }
+    $('#view').innerHTML = `<div class="pagehead"><h1>Email problems</h1></div><div class="box"><p class="note" style="margin:0 0 10px">Bounces and spam reports come from Resend. "Address changed" is a host (or you) fixing it. Tap a row to fix or resend.</p>
+      <div class="tbl"><table><thead><tr><th>Card for</th><th>When</th><th>What</th><th>Host</th><th>Email now</th><th>Card</th></tr></thead><tbody>
+      ${r.events.map((x) => `<tr class="click" tabindex="0" data-id="${e(x.card_id)}"><td>${e(x.recipient_name)}</td><td>${ago(x.at)}</td><td><span class="pill e-${what[x.type]}">${lbl[x.type]}</span></td><td>${e(x.host_name)}</td><td>${e(x.host_email)}</td><td>${status(x.status)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">No email problems. Nice.</td></tr>'}
+      </tbody></table></div></div>`
+    const open2 = (row) => { drawerList = [...document.querySelectorAll('tr[data-id]')].map((x) => x.dataset.id); openCard(row.dataset.id) }
+    $('#view').onclick = (ev) => { const r2 = ev.target.closest('[data-id]'); if (r2) open2(r2) }
+    $('#view').onkeydown = (ev) => { if (ev.key === 'Enter' && ev.target.matches('tr[data-id]')) open2(ev.target) }
   },
 }
 
-// ── one card, with support tools ─────────────────────────────────────────────
-async function openCard(id) {
-  $('#drawer').classList.remove('hidden'); $('#drawerBody').innerHTML = '<p class="muted">Loading…</p>'
+
+// ── one card: what needs doing (with the buttons), support tools, and its history; previous / next through the list ──
+let lastFocus = null
+// repeats in a row collapse: "Invite opened ×23"
+function historyRows(events) {
+  const runs = []
+  for (const x of events) { const last = runs[runs.length - 1]; if (last && last.type === x.type) { last.n++; last.first = x.at } else runs.push({ type: x.type, n: 1, at: x.at, first: x.at }) }
+  return runs.map((r) => `<tr><td>${e(EVENT[r.type] || r.type.replace(/_/g, ' '))}${r.n > 1 ? `<span class="x">×${r.n}</span>` : ''}</td><td class="muted-s n">${r.n > 1 ? `${e(dateOnly(r.first))} – ${e(when(r.at))}` : e(when(r.at))}</td></tr>`).join('')
+}
+async function openCard(id, { focusEmail = false } = {}) {
+  if ($('#drawer').classList.contains('hidden')) lastFocus = document.activeElement
+  $('#drawer').classList.remove('hidden'); $('#drawerBody').innerHTML = '<div class="skel" style="height:500px"></div>'
   const d = await call(`/api/admin/cards/${encodeURIComponent(id)}`).catch(() => null)
-  if (!d) return $('#drawer').classList.add('hidden')
+  if (!d) return closeDrawer()
   const c = d.card
+  const need = (cache.get(key())?.data.needs || []).find((x) => x.id === id)
+  const at = drawerList.indexOf(id)
   let rules = []; try { rules = JSON.parse(c.rules || '[]') } catch {}
   $('#drawerBody').innerHTML = `
-    <div class="abar"><h1 style="font-size:24px">For ${e(c.recipient_name)}</h1><button class="btn quiet" id="x">Close</button></div>
-    <div>${pill(c.status)} ${pill(c.email_state)} ${c.account_type === 'business' ? pill('business') : ''}</div>
+    <div class="dnav">${at >= 0 && drawerList.length > 1 ? `<button class="btn outline" data-step="-1" ${at === 0 ? 'disabled' : ''} aria-label="Previous card">‹ Previous</button><span>${at + 1} of ${drawerList.length}</span><button class="btn outline" data-step="1" ${at === drawerList.length - 1 ? 'disabled' : ''} aria-label="Next card">Next ›</button>` : '<span></span>'}<button class="btn quiet" id="x">Close</button></div>
+    <h1 style="margin:0 0 6px;font:var(--t-xl) 'DM Serif Display',Georgia,serif">For ${e(c.recipient_name)}</h1>
+    <div>${status(c.status)} ${email(c.email_state)} ${c.account_type === 'business' ? '<span class="pill">Business</span>' : ''}</div>
+    ${need ? `<div class="todo-box">${need.reasons.map((r) => `<div><span class="lvl l${r.level}">${LEVEL[r.level]}</span> <b>${e(r.why)}</b><small>${e(r.todo)}</small><div class="acts" style="margin:8px 0 0">${actionButtons(need, r, { compact: true })}</div></div>`).join('')}${need.nudgedAt ? `<small>Host nudged ${ago(need.nudgedAt)}.</small>` : ''}</div>` : ''}
     <div class="acts">
       ${d.links.peekHost ? `<a class="btn primary" href="${e(d.links.peekHost)}" target="_blank" rel="noopener">Look at their board</a>` : ''}
       <button class="btn outline" data-copy="${e(d.links.host)}">Copy board link</button>
       <button class="btn outline" data-copy="${e(d.links.invite)}">Copy invite link</button>
       ${d.links.peekWatch && ['ready', 'sent'].includes(c.status) ? `<a class="btn outline" href="${e(d.links.peekWatch)}" target="_blank" rel="noopener">Preview the reel</a>` : ''}
     </div>
-    <p class="muted-s">Looking at the board or previewing the reel from here is read-only and never counts as the host or ${e(c.recipient_name)} opening it. Those links last about an hour. "Copy board link" is the real key, with full host control (hide messages, make the reel, delete): only send it to the host.</p>
-    <div class="panel"><h2>Host email</h2>
-      <form class="fix" id="fix"><input type="email" name="email" value="${e(c.host_email)}" required><button class="btn primary">Save &amp; send board link</button></form>
-      <div class="acts" style="margin-bottom:0"><button class="btn quiet" id="resend">Resend board link to current address</button></div>
+    <p class="note">Looking at the board or previewing the reel from here is read-only and never counts as the host or ${e(c.recipient_name)} opening it. Those links last about an hour. "Copy board link" is the real key, with full host control: only send it to the host.</p>
+    <div class="box notes"><h2>Team notes</h2>
+      ${(d.notes || []).length ? `<div>${d.notes.map((n) => `<div class="n1">${e(n.text)}<small>${e(n.by_email.split('@')[0])}, ${e(when(n.at))}</small></div>`).join('')}</div>` : '<p class="muted-s" style="margin:0 0 8px">Nothing yet. Notes are shared with the other admins.</p>'}
+      <form id="noteForm" style="margin-top:8px"><textarea name="text" rows="2" maxlength="500" aria-label="Add a note" placeholder="Emailed her, she'll send it Sunday."></textarea><button class="btn outline" style="margin-top:6px">Add note</button></form>
     </div>
-    <div class="panel"><h2>Card</h2><dl class="kv">
+    <div class="box"><h2>Host email</h2>
+      <form class="fix" id="fix"><input type="email" name="email" aria-label="Host email" value="${e(c.host_email)}" required><button class="btn primary">Save &amp; send board link</button></form>
+      <button class="btn quiet" id="resend" style="margin-top:6px;padding-left:0">Resend board link to current address</button>
+    </div>
+    <div class="box"><h2>Card</h2><dl class="kv">
       <dt>Host</dt><dd>${e(c.host_name)}</dd><dt>Made</dt><dd>${when(c.created_at)}</dd>
-      <dt>Moment · card</dt><dd>${e(c.moment)} · ${e(c.vibe)}${c.tone ? ` · ${e(c.tone)}` : ''}</dd>
+      <dt>Moment · look</dt><dd>${e(momentName(c.moment))} · ${e(lookName(c.vibe))}${c.tone ? ` · ${e(c.tone)}` : ''}</dd>
+      ${c.song ? `<dt>Song</dt><dd>${e(songName(c.song))}</dd>` : ''}
       <dt>Question</dt><dd>${e(c.prompt)}</dd>${rules.length ? `<dt>House rules</dt><dd>${rules.map(e).join(' · ')}</dd>` : ''}
-      <dt>Clip length</dt><dd>${c.clip_seconds}s</dd>${c.deadline_at ? `<dt>Last day</dt><dd>${when(c.deadline_at)}</dd>` : ''}
-      ${c.sent_at ? `<dt>Reel started</dt><dd>${when(c.sent_at)}</dd>` : ''}${c.expires_at ? `<dt>Deletes</dt><dd>${when(c.expires_at)}</dd>` : ''}
-      ${c.stitch_error ? `<dt>Reel error</dt><dd style="color:#B01E58">${e(c.stitch_error)}</dd>` : ''}
-      <dt>Thank-yous back</dt><dd>${d.replies}</dd><dt>Card id</dt><dd>${e(c.id)}</dd>
+      <dt>Message length</dt><dd>${c.clip_seconds} seconds</dd>${c.deadline_at ? `<dt>Last day</dt><dd>${when(c.deadline_at)}</dd>` : ''}
+      ${c.sent_at ? `<dt>Reel made</dt><dd>${when(c.sent_at)}</dd>` : ''}${c.expires_at ? `<dt>Deletes</dt><dd>${when(c.expires_at)}</dd>` : ''}
+      ${c.stitch_error ? `<dt>Reel error</dt><dd style="color:var(--pink-deep)">${e(c.stitch_error)}</dd>` : ''}
+      <dt>Thank-yous back</dt><dd>${num(d.replies)}</dd><dt>Card id</dt><dd>${e(c.id)}</dd>
     </dl></div>
-    <div class="panel"><h2>Contributors (${d.clips.length})</h2>
-      <table><thead><tr><th>Name</th><th>Type</th><th>Flags</th><th>Status</th><th>When</th></tr></thead><tbody>
+    <div class="box"><h2>Messages (${d.clips.length})</h2><div class="tbl"><table><thead><tr><th>From</th><th>Type</th><th>Flags</th><th>Status</th><th>When</th><th class="n"><span class="sr-only" style="position:absolute;left:-9999px">Actions</span></th></tr></thead><tbody>
       ${d.clips.map((k) => `<tr><td><b>${e(k.contributor_name)}</b><div class="muted-s">${e(k.location)}</div></td><td>${k.kind === 'text' ? `note<div class="muted-s">${e(k.text)}</div>` : `video${k.duration ? ` · ${Math.round(k.duration)}s` : ''}${k.bytes ? ` · ${mb(k.bytes)}` : ''}`}</td>
-        <td>${k.flags.map(pill).join(' ')}</td><td>${pill(k.status)}</td><td>${ago(k.created_at)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No messages yet.</td></tr>'}
-      </tbody></table></div>
-    <div class="panel"><h2>History</h2><table><tbody>
-      ${d.events.map((x) => `<tr><td>${e(x.type.replace(/_/g, ' '))}</td><td class="muted-s">${when(x.at)}</td></tr>`).join('')}
-    </tbody></table></div>`
-  $('#x').onclick = () => $('#drawer').classList.add('hidden')
-  $('#drawerBody').querySelectorAll('[data-copy]').forEach((b) => b.onclick = async () => { await navigator.clipboard.writeText(b.dataset.copy); toast('Copied.') })
+        <td>${k.flags.map(flag).join(' ')}</td><td>${status(k.status === 'ready' ? '' : k.status)}</td><td>${ago(k.created_at)}</td>
+        <td class="n"><span class="mod" data-clip="${e(k.id)}">${k.status === 'removed' ? '' : `<button class="btn outline" data-mod="${k.status === 'hidden' ? 'unhide' : 'hide'}">${k.status === 'hidden' ? 'Show' : 'Hide'}</button><button class="btn quiet" data-mod="remove">Remove</button>`}</span></td></tr>`).join('') || '<tr><td colspan="6" class="empty">No messages yet.</td></tr>'}
+    </tbody></table></div>${c.final_key ? '<p class="note">The reel is already made: hiding or removing a message here doesn\'t take it out of the reel. To do that, delete the card below, or ask the host to reopen and remake it.</p>' : '<p class="note">Hidden messages stay out of the reel when it\'s made. Remove deletes the video for good.</p>'}</div>
+    <div class="box"><h2>History</h2><table class="hist"><tbody>${historyRows(d.events)}</tbody></table></div>
+    <div class="box danger"><h2>Delete this card</h2><p class="muted-s" style="margin:0 0 8px">Deletes the reel, every message and every email address on it, right now, for everyone. It can't be undone.</p>
+      <form id="delForm" class="fix"><input name="confirm" aria-label="Type the first name to confirm" placeholder="Type ${e(String(c.recipient_name).split(' ')[0])} to confirm" autocomplete="off"><button class="btn dangerbtn">Delete card</button></form></div>`
+  $('#x').onclick = closeDrawer
+  $('#drawerBody').onclick = async (ev) => {
+    const st = ev.target.closest('[data-step]'); if (st) return openCard(drawerList[at + Number(st.dataset.step)])
+    const cp = ev.target.closest('[data-copy]'); if (cp) { await navigator.clipboard.writeText(cp.dataset.copy); toast('Copied.'); return }
+    const mod = ev.target.closest('[data-mod]')
+    if (mod) {
+      const clipId = mod.closest('[data-clip]').dataset.clip, what = mod.dataset.mod
+      if (what === 'remove' && !mod.dataset.sure) { mod.textContent = 'Remove for good?'; mod.dataset.sure = '1'; mod.classList.add('dangerbtn'); return }
+      mod.disabled = true
+      try {
+        const res = await call(`/api/admin/clips/${encodeURIComponent(clipId)}`, { method: 'POST', body: { action: what } })
+        toast(`${what === 'remove' ? 'Removed' : what === 'hide' ? 'Hidden' : 'Shown again'}.${res.inReel && what !== 'unhide' ? ' It\'s still in the finished reel.' : ''}`); openCard(id)
+      } catch { mod.disabled = false }
+      return
+    }
+    const act = ev.target.closest('[data-act]')
+    if (act) { try { await runAction(act, () => { if (act.dataset.act !== 'fix') { openCard(id); if (current === 'overview') show('overview', { keepScroll: true }) } }) } catch { act.disabled = false } }
+  }
   $('#fix').onsubmit = async (ev) => {
     ev.preventDefault()
     await call(`/api/admin/cards/${encodeURIComponent(id)}/email`, { method: 'POST', body: { email: new FormData(ev.target).get('email') } })
-    toast('Saved. Board link sent.'); openCard(id)
+    toast('Saved. Board link sent.'); cache.clear(); openCard(id)
   }
   $('#resend').onclick = async () => { await call(`/api/admin/cards/${encodeURIComponent(id)}/resend`, { method: 'POST' }); toast('Sent.') }
+  $('#noteForm').onsubmit = async (ev) => {
+    ev.preventDefault(); const text = new FormData(ev.target).get('text').trim(); if (!text) return
+    await call(`/api/admin/cards/${encodeURIComponent(id)}/notes`, { method: 'POST', body: { text } }); toast('Note added.'); cache.clear(); openCard(id)
+  }
+  $('#delForm').onsubmit = async (ev) => {
+    ev.preventDefault()
+    await call(`/api/admin/cards/${encodeURIComponent(id)}`, { method: 'DELETE', body: { confirm: new FormData(ev.target).get('confirm') } })
+    toast('Card deleted.'); cache.clear(); closeDrawer(); show(current, { keepScroll: true })
+  }
+  if (focusEmail) { const i = $('#fix input'); i.focus(); i.select() } else $('#x').focus()
 }
-$('#drawer').onclick = (ev) => { if (ev.target.id === 'drawer') $('#drawer').classList.add('hidden') }
-document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') $('#drawer').classList.add('hidden') })
+function closeDrawer() { $('#drawer').classList.add('hidden'); if (lastFocus?.isConnected) lastFocus.focus() }
+$('#drawer').onclick = (ev) => { if (ev.target.id === 'drawer') closeDrawer() }
+document.addEventListener('keydown', (ev) => {
+  if ($('#drawer').classList.contains('hidden')) return
+  if (ev.key === 'Escape') closeDrawer()
+  if ((ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') && !ev.target.matches('input, textarea')) { const b = $('#drawerBody').querySelector(`[data-step="${ev.key === 'ArrowRight' ? 1 : -1}"]`); if (b && !b.disabled) b.click() }
+})
 
 if (token) start(); else signOut()
 </script>

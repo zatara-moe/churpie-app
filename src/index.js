@@ -160,7 +160,7 @@ const emailOn = (env) => !!env.RESEND_API_KEY
 const LIFETIME = (env) => Number(env.CLIP_LIFETIME_DAYS || 14)
 const looksLikeEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e || '')
 
-async function sendEmail(env, { to, subject, lines, button, after = [], why = "You're getting this because you made a card on churpie.me." }) {
+async function sendEmail(env, { to, subject, lines, button, after = [], replyTo = null, why = "You're getting this because you made a card on churpie.me." }) {
   if (!emailOn(env) || !to) return { skipped: true }
   const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]))
   const p = (t) => `<p style="margin:0 0 14px;font:16px/1.5 -apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#1A1410">${esc(t)}</p>`
@@ -174,7 +174,7 @@ async function sendEmail(env, { to, subject, lines, button, after = [], why = "Y
   const r = await fetch(env.RESEND_URL || 'https://api.resend.com/emails', { // RESEND_URL only for local testing
     method: 'POST',
     headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: env.EMAIL_FROM || 'churpie <cards@churpie.me>', to: [to], subject, html, text }),
+    body: JSON.stringify({ from: env.EMAIL_FROM || 'churpie <cards@churpie.me>', to: [to], subject, html, text, ...(replyTo ? { reply_to: replyTo } : {}) }),
   }).catch((e) => ({ ok: false, status: 0, text: async () => String(e) }))
   if (!r.ok) console.error('email failed', r.status, await r.text().catch(() => ''))
   return { ok: r.ok }
@@ -209,6 +209,88 @@ async function coverDb(db) {
   }
   return db
 }
+// Lasting facts: the anonymous shape of each card (its moment, look, song, how many messages, how long the reel took),
+// with no names, emails, words or videos. Kept after the card is deleted, so the admin numbers stay true over time
+// instead of shrinking every time the nightly sweep clears a card. Added on first use (migrations/0007_facts.sql records it).
+let factsTable = false
+async function factsDb(db) {
+  if (!factsTable) {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS card_facts (
+      card_id TEXT PRIMARY KEY, created_at TEXT NOT NULL, moment TEXT, vibe TEXT, song TEXT, clip_seconds INTEGER,
+      business INTEGER NOT NULL DEFAULT 0, google INTEGER NOT NULL DEFAULT 0, photo INTEGER NOT NULL DEFAULT 0, design INTEGER NOT NULL DEFAULT 0,
+      messages INTEGER, videos INTEGER, notes INTEGER, hidden INTEGER, seconds REAL, made_at TEXT, make_seconds REAL, host_key TEXT, host_domain TEXT)`).run()
+    for (const col of ['host_key TEXT', 'host_domain TEXT']) { try { await db.prepare(`ALTER TABLE card_facts ADD COLUMN ${col}`).run() } catch {} } // already there
+    // what an admin marked as handled or snoozed, and the phones that already opened an invite (both deleted with the card)
+    await db.prepare(`CREATE TABLE IF NOT EXISTS admin_marks (card_id TEXT NOT NULL, kind TEXT NOT NULL, state TEXT NOT NULL, until TEXT, status_at TEXT, at TEXT NOT NULL, PRIMARY KEY (card_id, kind))`).run()
+    await db.prepare(`CREATE TABLE IF NOT EXISTS invite_seen (card_id TEXT NOT NULL, fp TEXT NOT NULL, PRIMARY KEY (card_id, fp))`).run()
+    for (const col of ['by_email TEXT', 'note TEXT']) { try { await db.prepare(`ALTER TABLE admin_marks ADD COLUMN ${col}`).run() } catch {} }
+    await db.prepare(`CREATE TABLE IF NOT EXISTS admin_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, card_id TEXT NOT NULL, by_email TEXT NOT NULL, text TEXT NOT NULL, at TEXT NOT NULL)`).run()
+    await db.prepare(`CREATE INDEX IF NOT EXISTS admin_notes_card_idx ON admin_notes(card_id)`).run()
+    await db.prepare(`CREATE TABLE IF NOT EXISTS admin_seen (email TEXT PRIMARY KEY, last_at TEXT NOT NULL, prev_at TEXT)`).run()
+    await db.prepare(`CREATE INDEX IF NOT EXISTS card_facts_created_idx ON card_facts(created_at)`).run()
+    // every admin number reads the events log card by card; without these it reads the whole log each time
+    await db.prepare(`CREATE INDEX IF NOT EXISTS events_card_idx ON events(card_id, type)`).run()
+    await db.prepare(`CREATE INDEX IF NOT EXISTS events_type_idx ON events(type, at)`).run()
+    factsTable = true
+  }
+  return db
+}
+// A one-way key for a host's email (SHA-256, cut short): the same host gets the same key, and the email can't be read back.
+const emailDomain = (email) => String(email || '').toLowerCase().split('@')[1] || null
+async function hostKey(email) {
+  if (!email) return null
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`churpie-host:${String(email).trim().toLowerCase()}`)))
+  return [...d.slice(0, 12)].map((x) => x.toString(16).padStart(2, '0')).join('')
+}
+// the card as it is now: its moment, look and song. Safe to call more than once; the first call makes the row.
+async function factsBase(db, card, { google = false } = {}) {
+  if (!card) return
+  await factsDb(await coverDb(db))
+  await db.prepare(`INSERT OR IGNORE INTO card_facts (card_id, created_at, moment, clip_seconds, business, google) VALUES (?, ?, ?, ?, ?, ?)`)
+    .bind(card.id, card.created_at || nowIso(), card.moment, card.clip_seconds, card.account_type === 'business' ? 1 : 0, google ? 1 : 0).run()
+  const key = await hostKey(card.host_email)
+  if (key) await db.prepare(`UPDATE card_facts SET host_key = ?, host_domain = ? WHERE card_id = ?`).bind(key, emailDomain(card.host_email), card.id).run()
+  await db.prepare(`UPDATE card_facts SET vibe = ?, song = ?, photo = ?, design = ? WHERE card_id = ?`)
+    .bind(card.vibe || null, card.song || null, card.cover_photo_key ? 1 : 0, card.cover_design ? 1 : 0, card.id).run()
+}
+// once the reel exists: how many messages went in, and how long it took from "make the reel" to done
+async function factsMade(db, card) {
+  await factsBase(db, card)
+  const k = await db.prepare(`SELECT COALESCE(SUM(status = 'ready'), 0) AS messages, COALESCE(SUM(status = 'ready' AND kind = 'video'), 0) AS videos,
+      COALESCE(SUM(status = 'ready' AND kind = 'text'), 0) AS notes, COALESCE(SUM(status = 'hidden'), 0) AS hidden,
+      COALESCE(SUM(CASE WHEN status = 'ready' THEN duration END), 0) AS seconds FROM clips WHERE card_id = ?`).bind(card.id).first()
+  const asked = await db.prepare(`SELECT MAX(at) AS at FROM events WHERE card_id = ? AND type = 'sent'`).bind(card.id).first()
+  const now = nowIso()
+  const took = asked?.at ? Math.max(0, (Date.parse(now) - Date.parse(asked.at)) / 1000) : null
+  await db.prepare(`UPDATE card_facts SET messages = ?, videos = ?, notes = ?, hidden = ?, seconds = ?, made_at = ?, make_seconds = ? WHERE card_id = ?`)
+    .bind(k.messages, k.videos, k.notes, k.hidden, k.seconds, now, took, card.id).run()
+}
+// Cards made before the facts existed: live ones are copied in full, deleted ones keep at least the day they were made.
+// Runs once per Worker start, from the admin page only, so the public pages never wait on it.
+let factsFilled = false
+async function factsBackfill(db) {
+  await factsDb(await coverDb(db))
+  if (factsFilled) return
+  await db.batch([
+    db.prepare(`INSERT OR IGNORE INTO card_facts (card_id, created_at, moment, vibe, song, clip_seconds, business, photo, design, made_at)
+      SELECT id, created_at, moment, vibe, song, clip_seconds, account_type = 'business', cover_photo_key IS NOT NULL, cover_design IS NOT NULL,
+             CASE WHEN final_key IS NOT NULL THEN sent_at END FROM cards`),
+    db.prepare(`UPDATE card_facts SET
+        messages = (SELECT COUNT(*) FROM clips k WHERE k.card_id = card_facts.card_id AND k.status = 'ready'),
+        videos = (SELECT COUNT(*) FROM clips k WHERE k.card_id = card_facts.card_id AND k.status = 'ready' AND k.kind = 'video'),
+        notes = (SELECT COUNT(*) FROM clips k WHERE k.card_id = card_facts.card_id AND k.status = 'ready' AND k.kind = 'text'),
+        hidden = (SELECT COUNT(*) FROM clips k WHERE k.card_id = card_facts.card_id AND k.status = 'hidden'),
+        seconds = (SELECT COALESCE(SUM(duration), 0) FROM clips k WHERE k.card_id = card_facts.card_id AND k.status = 'ready')
+      WHERE made_at IS NOT NULL AND messages IS NULL AND card_id IN (SELECT id FROM cards)`),
+    db.prepare(`INSERT OR IGNORE INTO card_facts (card_id, created_at) SELECT card_id, MIN(at) FROM events WHERE type = 'created' GROUP BY card_id`),
+    db.prepare(`UPDATE card_facts SET google = 1 WHERE google = 0 AND card_id IN (SELECT card_id FROM events WHERE type = 'google')`),
+  ])
+  const { results: keyless } = await db.prepare(`SELECT c.id, c.host_email FROM cards c JOIN card_facts f ON f.card_id = c.id WHERE (f.host_key IS NULL OR f.host_domain IS NULL) AND c.host_email IS NOT NULL LIMIT 500`).all()
+  if (keyless.length) await db.batch(await Promise.all(keyless.map(async (r) => db.prepare(`UPDATE card_facts SET host_key = ?, host_domain = ? WHERE card_id = ?`).bind(await hostKey(r.host_email), emailDomain(r.host_email), r.id))))
+  factsFilled = true
+}
+const factsQuiet = (p) => p.catch((e) => console.log('facts', e.message)) // the numbers never get in the way of a card
+
 // the look, song and headline a host asked for, checked against what suits the card; undefined means "leave it"
 function coverChoices(b, moment) {
   const out = {}
@@ -493,6 +575,7 @@ app.post('/api/cards', async (c) => {
   }
   c.executionCtx.waitUntil(refreshOg(c.env, id, ['invite']))
   await logEvent(c.env.DB, id, 'created')
+  await factsQuiet(getCard(c.env.DB, 'id', id).then((card) => factsBase(c.env.DB, card, { google: byGoogle })))
 
   const base = c.env.APP_URL
   if (emailOn(c.env) && byGoogle) {
@@ -521,6 +604,19 @@ app.post('/api/cards', async (c) => {
 // ─────────────────────────────────────────────────────────────────────────────
 // Contributor: what the invite link shows, and submitting a clip
 // ─────────────────────────────────────────────────────────────────────────────
+
+// a friend opened the invite (sent once per phone by the invite page): invites opened vs messages sent is how well a card spreads
+app.post('/api/cards/:id/seen', async (c) => {
+  const card = await getCard(c.env.DB, 'id', c.req.param('id'))
+  if (!card || card.status !== 'open') return c.json({ ok: true })
+  // a one-way fingerprint of the connection and browser, kept only with this card and deleted with it
+  const raw = `${card.id}|${c.req.header('cf-connecting-ip') || ''}|${c.req.header('user-agent') || ''}`
+  const fp = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw)))].slice(0, 10).map((x) => x.toString(16).padStart(2, '0')).join('')
+  const db = await factsDb(c.env.DB)
+  const r = await db.prepare(`INSERT OR IGNORE INTO invite_seen (card_id, fp) VALUES (?, ?)`).bind(card.id, fp).run()
+  if (r.meta.changes) await logEvent(db, card.id, 'invite_view')
+  return c.json({ ok: true })
+})
 
 app.get('/api/cards/:id/public', async (c) => {
   const card = await getCard(c.env.DB, 'id', c.req.param('id'))
@@ -603,7 +699,8 @@ app.put('/api/clips/:clipId/upload', async (c) => {
   await c.env.DB.prepare(`UPDATE clips SET status = 'ready', bytes = ?, content_type = ?, flags = NULL WHERE id = ?`)
     .bind(obj.size, contentType, clip.id)
     .run()
-  await logEvent(c.env.DB, clip.card_id, 'clip')
+  // counted once per message: re-recording the same message replaces it, it isn't a new one
+  await logEvent(c.env.DB, clip.card_id, clip.status === 'uploading' ? 'clip' : 'clip_replaced')
   return c.json({ ok: true, bytes: obj.size })
 })
 
@@ -647,7 +744,7 @@ app.post('/api/clips/:clipId/parts/done', async (c) => {
   await c.env.DB.prepare(`UPDATE clips SET status = 'ready', bytes = ?, content_type = ?, flags = NULL WHERE id = ?`)
     .bind(obj.size, obj.httpMetadata?.contentType || clip.content_type || 'video/mp4', clip.id)
     .run()
-  await logEvent(c.env.DB, clip.card_id, 'clip')
+  await logEvent(c.env.DB, clip.card_id, clip.status === 'uploading' ? 'clip' : 'clip_replaced')
   return c.json({ ok: true, bytes: obj.size })
 })
 
@@ -963,13 +1060,15 @@ app.get('/api/watch/:token', async (c) => {
   if (peek === 'expired') return bad(c, PEEK_EXPIRED, 403)
   // someone who added a message, watching from the email they asked for: not the recipient either
   const guest = !peek && c.req.query('guest') === '1'
-  if (!peek && !guest) {
+  // the host checking the link they're about to send, from the browser that has their board: not the person either
+  const self = !peek && !guest && c.req.query('self') === '1'
+  if (!peek && !guest && !self) {
     if (ready && card.status === 'ready') {
       await c.env.DB.prepare(`UPDATE cards SET status = 'sent' WHERE id = ?`).bind(card.id).run()
       c.executionCtx.waitUntil(deleteOriginals(c.env, card.id))
     }
     await logEvent(c.env.DB, card.id, 'opened')
-  }
+  } else if (guest) await logEvent(c.env.DB, card.id, 'guest_view')
   const manifest = card.manifest ? JSON.parse(card.manifest) : null
   const reaction = ready ? await reactionOf(c.env.DB, card.id) : null
   return c.json({
@@ -1017,6 +1116,11 @@ app.post('/api/watch/:token/event', async (c) => {
   const { type, clipId } = await c.req.json().catch(() => ({}))
   if (type === 'saved') await logEvent(c.env.DB, card.id, 'saved')
   if (type === 'posted') await logEvent(c.env.DB, card.id, 'posted') // shared the short cut: the growth loop
+  // how far the person got: half way, and to the end. Once each per card is enough to answer "do people watch it all?"
+  if (type === 'halfway' || type === 'finished') {
+    const seen = await c.env.DB.prepare(`SELECT 1 FROM events WHERE card_id = ? AND type = ? LIMIT 1`).bind(card.id, type).first()
+    if (!seen) await logEvent(c.env.DB, card.id, type)
+  }
   if (type === 'loved' && clipId) await c.env.DB.prepare(`UPDATE clips SET loved = loved + 1 WHERE id = ? AND card_id = ?`).bind(clipId, card.id).run()
   return c.json({ ok: true })
 })
@@ -1109,6 +1213,7 @@ async function recoverStale(db) {
     if (t.claims >= MAX_CLAIMS) {
       await db.prepare(`UPDATE cards SET status = 'failed', stitch_error = ? WHERE id = ? AND status = 'stitching'`)
         .bind(`timed out after ${t.claims} tries`, id).run()
+      await logEvent(db, id, 'failed')
     } else {
       await db.prepare(`UPDATE cards SET status = 'queued' WHERE id = ? AND status = 'stitching'`).bind(id).run()
     }
@@ -1176,6 +1281,8 @@ app.put('/api/stitch/final/:cardId', async (c) => {
   await c.env.DB.prepare(`UPDATE cards SET status = 'ready', final_key = ?, manifest = ?, sent_at = ? WHERE id = ?`)
     .bind(key, manifest ? decodeURIComponent(manifest) : null, nowIso(), cardId)
     .run()
+  await logEvent(c.env.DB, cardId, 'made')
+  await factsQuiet(getCard(c.env.DB, 'id', cardId).then((fresh) => factsMade(c.env.DB, fresh)))
   // originals stay until the reel is sent (or 3 days), so the host can still fix something after watching it first
   c.executionCtx.waitUntil(refreshOg(c.env, cardId, ['watch']))
   const first = firstName(card.recipient_name)
@@ -1192,6 +1299,7 @@ app.put('/api/stitch/final/:cardId', async (c) => {
 app.post('/api/stitch/failed/:cardId', async (c) => {
   const { error } = await c.req.json().catch(() => ({}))
   await c.env.DB.prepare(`UPDATE cards SET status = 'failed', stitch_error = ? WHERE id = ?`).bind(String(error || 'unknown').slice(0, 500), c.req.param('cardId')).run()
+  await logEvent(c.env.DB, c.req.param('cardId'), 'failed')
   return c.json({ ok: true })
 })
 
@@ -1201,8 +1309,35 @@ app.post('/api/stitch/failed/:cardId', async (c) => {
 // no admin password or session to look after. It lasts about an hour, then sign in again.
 // ─────────────────────────────────────────────────────────────────────────────
 
+// After Google confirms who you are, the admin page swaps that hour-long Google token for a pass that lasts
+// ADMIN_SESSION_HOURS (12). The pass is signed with ADMIN_SESSION_SECRET (or STITCH_TOKEN if that isn't set), and
+// the email in it must still be on ADMIN_EMAILS on every call, so taking someone off the list locks them out at once.
+const SESSION_HOURS = (env) => Math.max(1, Math.min(72, Number(env.ADMIN_SESSION_HOURS) || 12))
+const sessionKey = (env) => env.ADMIN_SESSION_SECRET || env.STITCH_TOKEN || ''
+async function sessionSig(env, body) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(`admin-session:${sessionKey(env)}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(body)))
+  return btoa(String.fromCharCode(...mac)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+async function makeSession(env, email) {
+  const body = btoa(JSON.stringify({ e: email, x: Date.now() + SESSION_HOURS(env) * 3600e3 })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  return `cs1.${body}.${await sessionSig(env, body)}`
+}
+async function sessionEmail(env, token) {
+  try {
+    const [v, body, sig] = String(token || '').split('.')
+    if (v !== 'cs1' || !body || !sig || !sessionKey(env)) return null
+    const want = await sessionSig(env, body)
+    if (want.length !== sig.length) return null
+    let diff = 0; for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ sig.charCodeAt(i)
+    if (diff) return null
+    const { e, x } = JSON.parse(new TextDecoder().decode(b64url(body)))
+    return x > Date.now() ? String(e).toLowerCase() : null
+  } catch { return null }
+}
 async function adminEmail(c) {
-  const email = await googleEmail(c.env, (c.req.header('authorization') || '').replace(/^Bearer\s+/i, ''))
+  const token = (c.req.header('authorization') || '').replace(/^Bearer\s+/i, '')
+  const email = token.startsWith('cs1.') ? await sessionEmail(c.env, token) : await googleEmail(c.env, token)
   const allowed = String(c.env.ADMIN_EMAILS || '').toLowerCase().split(/[\s,]+/).filter(Boolean)
   return email && allowed.includes(email) ? email : null
 }
@@ -1215,10 +1350,12 @@ app.use('/api/admin/*', async (c, next) => {
 
 // From card to thank-you: how many cards reach each step. Counted from the events log, which outlives a card's
 // videos and names, so the numbers stay true after cards are deleted. since = '' counts every card ever made.
-const FUNNEL_STEPS = [['clip', 'messaged'], ['sent', 'reelMade'], ['opened', 'opened'], ['saved', 'saved'], ['replied', 'thanked']]
+// 'sent' is the host pressing "make the reel"; 'made' is the reel maker finishing it. Cards from before 'made' was logged
+// count as made once the reel was opened or its delete reminder went out, since both need a finished reel.
+const FUNNEL_STEPS = [[['clip'], 'messaged'], [['sent'], 'asked'], [['made', 'opened', 'reminded'], 'reelMade'], [['opened'], 'opened'], [['saved'], 'saved'], [['replied'], 'thanked']]
 const FUNNEL_SQL = `WITH born AS (SELECT card_id FROM events WHERE type = 'created' AND at >= ?1 GROUP BY card_id)
   SELECT (SELECT COUNT(*) FROM born) AS started,
-  ${FUNNEL_STEPS.map(([type, name]) => `(SELECT COUNT(*) FROM born b WHERE EXISTS(SELECT 1 FROM events e WHERE e.card_id = b.card_id AND e.type = '${type}')) AS ${name}`).join(',\n  ')}`
+  ${FUNNEL_STEPS.map(([types, name]) => `(SELECT COUNT(*) FROM born b WHERE EXISTS(SELECT 1 FROM events e WHERE e.card_id = b.card_id AND e.type IN (${types.map((t) => `'${t}'`).join(',')}))) AS ${name}`).join(',\n  ')}`
 
 const EMAIL_STATE = `CASE
     WHEN EXISTS(SELECT 1 FROM events WHERE card_id = c.id AND type = 'email_bounced'
@@ -1229,10 +1366,31 @@ const EMAIL_STATE = `CASE
     WHEN EXISTS(SELECT 1 FROM events WHERE card_id = c.id AND type = 'needs_verify') THEN 'waiting'
     ELSE 'none' END`
 
+// swap a Google sign-in for a 12-hour pass (the gate above already checked the Google token and the admin list)
+app.post('/api/admin/session', async (c) => {
+  if (!sessionKey(c.env)) return c.json({ session: null, hours: 1 }) // no secret set: keep using Google's hour-long token
+  let name = ''
+  try { const claims = JSON.parse(new TextDecoder().decode(b64url((c.req.header('authorization') || '').split('.')[1]))); name = claims.given_name || String(claims.name || '').split(' ')[0] || '' } catch {}
+  return c.json({ session: await makeSession(c.env, c.get('admin')), hours: SESSION_HOURS(c.env), name })
+})
 app.get('/api/admin/whoami', (c) => c.json({ email: c.get('admin') }))
 
+// "since you last looked", per admin and kept on the server, so phone and laptop agree and a new tab doesn't reset it.
+// A visit is a stretch of use with no gap over 30 minutes; "since" is when the visit before this one began.
+app.post('/api/admin/seen', async (c) => {
+  const db = await factsDb(c.env.DB), email = c.get('admin'), now = nowIso()
+  const row = await db.prepare(`SELECT last_at, prev_at FROM admin_seen WHERE email = ?`).bind(email).first()
+  let prev = row?.prev_at || null
+  if (!row) await db.prepare(`INSERT INTO admin_seen (email, last_at, prev_at) VALUES (?, ?, NULL)`).bind(email, now).run()
+  else {
+    if (Date.now() - Date.parse(row.last_at) > 30 * 60e3) prev = row.last_at
+    await db.prepare(`UPDATE admin_seen SET last_at = ?, prev_at = ? WHERE email = ?`).bind(now, prev, email).run()
+  }
+  return c.json({ since: prev })
+})
+
 app.get('/api/admin/stats', async (c) => {
-  const db = c.env.DB
+  const db = await factsDb(c.env.DB)
   const since = (days) => new Date(Date.now() - days * 86400e3).toISOString()
   const one = (sql, ...v) => db.prepare(sql).bind(...v).first()
   const [byStatus, totals, waiting, problems, daily, moments, funnel30, funnelAll, repeat] = await Promise.all([
@@ -1269,8 +1427,18 @@ app.get('/api/admin/stats', async (c) => {
 })
 
 app.get('/api/admin/cards', async (c) => {
-  const q = sanitize(c.req.query('q') || '', 120).toLowerCase()
+  let q = sanitize(c.req.query('q') || '', 300).toLowerCase()
+  // a pasted link finds its card: /c/<card id>, /h/<board key>, /w/<reel key>
+  const link = q.match(/\/(c|h|w)\/([a-z0-9_-]+)/)
+  if (link) {
+    const col = { c: 'id', h: 'host_token', w: 'watch_token' }[link[1]]
+    const hit = await c.env.DB.prepare(`SELECT id FROM cards WHERE ${col} = ?`).bind(link[2]).first()
+    q = hit ? hit.id : link[2]
+  }
+  q = q.slice(0, 120)
   const status = sanitize(c.req.query('status') || '', 20)
+  const moment = sanitize(c.req.query('moment') || '', 40), song = sanitize(c.req.query('song') || '', 60), vibe = sanitize(c.req.query('vibe') || '', 40)
+  await coverDb(c.env.DB)
   const like = `%${q}%`
   const { results } = await c.env.DB.prepare(`SELECT c.id, c.recipient_name, c.host_name, c.host_email, c.status, c.moment, c.account_type,
         c.created_at, c.expires_at, c.deadline_at, c.stitch_error,
@@ -1280,7 +1448,8 @@ app.get('/api/admin/cards', async (c) => {
       FROM cards c
       WHERE (?1 = '' OR lower(c.host_email) LIKE ?2 OR lower(c.host_name) LIKE ?2 OR lower(c.recipient_name) LIKE ?2 OR c.id = ?1)
         AND (?3 = '' OR c.status = ?3 OR (?3 = 'email' AND (${EMAIL_STATE}) IN ('bounced','spam report','waiting')))
-      ORDER BY c.created_at DESC LIMIT 200`).bind(q, like, status).all()
+        AND (?4 = '' OR c.moment = ?4) AND (?5 = '' OR COALESCE(c.song, '-') = ?5) AND (?6 = '' OR c.vibe = ?6)
+      ORDER BY c.created_at DESC LIMIT 200`).bind(q, like, status, moment, song, vibe).all()
   return c.json({ cards: results })
 })
 
@@ -1288,11 +1457,13 @@ app.get('/api/admin/cards/:id', async (c) => {
   const db = c.env.DB, id = c.req.param('id')
   const card = await db.prepare(`SELECT c.*, ${EMAIL_STATE} AS email_state FROM cards c WHERE c.id = ?`).bind(id).first()
   if (!card) return bad(c, 'No card with that id.', 404)
-  const [clips, replies, events] = await Promise.all([
+  await factsDb(db)
+  const [clips, replies, events, notes] = await Promise.all([
     db.prepare(`SELECT id, contributor_name, location, kind, substr(text, 1, 200) AS text, status, flags, duration, bytes, created_at
                 FROM clips WHERE card_id = ? ORDER BY created_at`).bind(id).all(),
     db.prepare(`SELECT COUNT(*) AS n FROM replies WHERE card_id = ?`).bind(id).first(),
-    db.prepare(`SELECT type, at FROM events WHERE card_id = ? ORDER BY at DESC LIMIT 100`).bind(id).all(),
+    db.prepare(`SELECT type, at FROM events WHERE card_id = ? ORDER BY at DESC LIMIT 400`).bind(id).all(),
+    db.prepare(`SELECT by_email, text, at FROM admin_notes WHERE card_id = ? ORDER BY at DESC LIMIT 50`).bind(id).all(),
   ])
   const base = c.env.APP_URL
   const { host_token, watch_token, manifest, ...rest } = card
@@ -1306,7 +1477,7 @@ app.get('/api/admin/cards/:id', async (c) => {
       peekWatch: watchSig ? `${base}/w/${watch_token}?peek=${watchSig}` : null,
     },
     clips: clips.results.map((r) => ({ ...r, flags: r.flags ? JSON.parse(r.flags) : [] })),
-    replies: replies.n, events: events.results,
+    replies: replies.n, events: events.results, notes: notes.results,
   })
 })
 
@@ -1320,6 +1491,7 @@ app.post('/api/admin/cards/:id/email', async (c) => {
   await c.env.DB.prepare(`UPDATE cards SET host_email = ?, account_type = ? WHERE id = ?`)
     .bind(email, isBusinessEmail(email) ? 'business' : 'personal', card.id).run()
   await logEvent(c.env.DB, card.id, 'email_changed')
+  await factsQuiet(factsDb(c.env.DB).then(async () => c.env.DB.prepare(`UPDATE card_facts SET host_key = ?, host_domain = ? WHERE card_id = ?`).bind(await hostKey(email), emailDomain(email), card.id).run()))
   const sent = await sendBoardEmail(c.env, { to: email, recipientName: card.recipient_name, hostName: card.host_name, hostToken: card.host_token })
   return sent.ok ? c.json({ ok: true }) : bad(c, 'Saved the address, but the email did not send. Check Resend.', 502)
 })
@@ -1329,6 +1501,177 @@ app.post('/api/admin/cards/:id/resend', async (c) => {
   if (!card?.host_email) return bad(c, 'This card has no email.', 404)
   const sent = await sendBoardEmail(c.env, { to: card.host_email, recipientName: card.recipient_name, hostName: card.host_name, hostToken: card.host_token })
   return sent.ok ? c.json({ ok: true }) : bad(c, 'The email did not send. Check Resend.', 502)
+})
+
+// ── acting on "needs attention" without leaving the page ───────────────────────────
+// handled: hidden until the card moves on (its status changes); snoozed: hidden until a time. Deleted with the card.
+const MARK_KINDS = ['failed', 'stuck', 'email', 'unopened', 'deadline', 'deleting', 'empty']
+app.post('/api/admin/cards/:id/mark', async (c) => {
+  const b = await c.req.json().catch(() => ({}))
+  const card = await getCard(c.env.DB, 'id', c.req.param('id'))
+  if (!card) return bad(c, 'No card with that id.', 404)
+  const kinds = [].concat(b.kind || []).filter((k) => MARK_KINDS.includes(k))
+  if (!kinds.length) return bad(c, 'Which problem is this about?')
+  const db = await factsDb(c.env.DB)
+  for (const kind of kinds) {
+    if (b.action === 'clear') await db.prepare(`DELETE FROM admin_marks WHERE card_id = ? AND kind = ?`).bind(card.id, kind).run()
+    else if (b.action === 'handled' || b.action === 'snooze') {
+      const until = b.action === 'snooze' ? new Date(Date.now() + Math.max(1, Math.min(14, Number(b.days) || 2)) * 86400e3).toISOString() : null
+      await db.prepare(`INSERT INTO admin_marks (card_id, kind, state, until, status_at, at, by_email, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(card_id, kind) DO UPDATE SET state = excluded.state, until = excluded.until, status_at = excluded.status_at, at = excluded.at, by_email = excluded.by_email, note = excluded.note`)
+        .bind(card.id, kind, b.action === 'snooze' ? 'snoozed' : 'handled', until, card.status, nowIso(), c.get('admin'), sanitize(b.note || '', 300) || null).run()
+    } else return bad(c, 'Mark it handled, snooze it, or clear it.')
+  }
+  return c.json({ ok: true })
+})
+
+// team notes on a card ("Emailed her, she'll send it Sunday"), so Moe and Gage see each other's work. Deleted with the card.
+app.post('/api/admin/cards/:id/notes', async (c) => {
+  const b = await c.req.json().catch(() => ({}))
+  const card = await getCard(c.env.DB, 'id', c.req.param('id'))
+  if (!card) return bad(c, 'No card with that id.', 404)
+  const text = sanitize(b.text || '', 500)
+  if (!text) return bad(c, 'Write a note first.')
+  const db = await factsDb(c.env.DB)
+  await db.prepare(`INSERT INTO admin_notes (card_id, by_email, text, at) VALUES (?, ?, ?, ?)`).bind(card.id, c.get('admin'), text, nowIso()).run()
+  return c.json({ ok: true })
+})
+
+// a friendly email to the host, written for the problem at hand. Logged, so the list shows "nudged 3h ago".
+const NUDGES = {
+  unopened: (f, n) => ({ subject: `${f}'s reel is waiting for them`, lines: [`${f}'s reel is made, but ${f} hasn't opened it yet.`, `Send ${f} the link when you're ready. It only takes a moment.`], button: 'Open your card to send it' }),
+  empty: (f) => ({ subject: `Your card for ${f} is ready for messages`, lines: [`Nobody has added a message to ${f}'s card yet.`, `Share the invite link with a few people who love ${f}. Each message takes about a minute.`], button: 'Open your card to share the invite' }),
+  deadline: (f, n) => ({ subject: `${f}'s card: time to make the reel`, lines: [`${n} ${n === 1 ? 'person has' : 'people have'} added a message to ${f}'s card.`, `When you're ready, press make and churpie puts the reel together.`], button: 'Open your card to make the reel' }),
+  deleting: (f) => ({ subject: `${f}'s reel is deleted soon`, lines: [`${f}'s reel and every message are deleted in a few days, as promised.`, `Download it now to keep it forever.`], button: 'Open your card to download it' }),
+}
+// what the host would get, before it's sent
+async function nudgeMessage(env, card, kind, note) {
+  const make = NUDGES[kind]; if (!make) return null
+  const { n } = await env.DB.prepare(`SELECT COUNT(*) AS n FROM clips WHERE card_id = ? AND status = 'ready'`).bind(card.id).first()
+  const m = make(firstName(card.recipient_name), n)
+  const personal = sanitize(note || '', 400)
+  return { to: card.host_email, subject: m.subject, lines: personal ? [personal, ...m.lines] : m.lines, button: { label: m.button, url: `${env.APP_URL}/h/${card.host_token}` }, replyTo: env.SUPPORT_EMAIL || null }
+}
+app.get('/api/admin/cards/:id/nudge', async (c) => {
+  const card = await getCard(c.env.DB, 'id', c.req.param('id'))
+  if (!card) return bad(c, 'No card with that id.', 404)
+  const kind = c.req.query('kind')
+  const last = await c.env.DB.prepare(`SELECT MAX(at) AS at FROM events WHERE card_id = ? AND type = 'nudged'`).bind(card.id).first()
+  const reminded = await c.env.DB.prepare(`SELECT 1 FROM events WHERE card_id = ? AND type = 'reminded' LIMIT 1`).bind(card.id).first()
+  const preview = kind === 'email'
+    ? { to: card.host_email, subject: `The link to your card for ${firstName(card.recipient_name)}`, lines: ['Their usual board-link email, sent again.'], button: { label: 'Open your card', url: '(their private board link)' }, replyTo: null }
+    : await nudgeMessage(c.env, card, kind, c.req.query('note'))
+  if (!preview) return bad(c, 'There is no nudge for this problem.')
+  return c.json({ preview: { ...preview, button: { ...preview.button, url: '(their private board link)' } }, lastNudged: last?.at || null, reminded: !!reminded, emailOn: emailOn(c.env) })
+})
+app.post('/api/admin/cards/:id/nudge', async (c) => {
+  const b = await c.req.json().catch(() => ({}))
+  const card = await getCard(c.env.DB, 'id', c.req.param('id'))
+  if (!card) return bad(c, 'No card with that id.', 404)
+  if (!card.host_email) return bad(c, 'This card has no host email.', 404)
+  const last = await c.env.DB.prepare(`SELECT MAX(at) AS at FROM events WHERE card_id = ? AND type = 'nudged'`).bind(card.id).first()
+  if (last?.at && Date.now() - Date.parse(last.at) < 24 * 3600e3 && !b.force) return bad(c, 'This host was nudged in the last 24 hours. One a day is plenty.', 409)
+  if (b.kind === 'deleting' && await c.env.DB.prepare(`SELECT 1 FROM events WHERE card_id = ? AND type = 'reminded' LIMIT 1`).bind(card.id).first()) return bad(c, 'The automatic delete reminder already went to this host.', 409)
+  if (b.kind === 'email') {
+    const sent = await sendBoardEmail(c.env, { to: card.host_email, recipientName: card.recipient_name, hostName: card.host_name, hostToken: card.host_token })
+    if (!sent.ok) return bad(c, 'The email did not send. Check Resend.', 502)
+  } else {
+    const m = await nudgeMessage(c.env, card, b.kind, b.note); if (!m) return bad(c, 'There is no nudge for this problem.')
+    const sent = await sendEmail(c.env, { to: m.to, subject: m.subject, lines: m.lines, button: m.button, replyTo: m.replyTo })
+    if (sent.skipped) return bad(c, 'Email is off (RESEND_API_KEY is not set).', 503)
+    if (sent.ok === false) return bad(c, 'The email did not send. Check Resend.', 502)
+  }
+  await logEvent(c.env.DB, card.id, 'nudged')
+  return c.json({ ok: true })
+})
+
+// ── stepping in on content: hide or remove a message, or delete a whole card. Each is logged in the card's history.
+app.post('/api/admin/clips/:clipId', async (c) => {
+  const b = await c.req.json().catch(() => ({}))
+  const clip = await c.env.DB.prepare(`SELECT * FROM clips WHERE id = ?`).bind(c.req.param('clipId')).first()
+  if (!clip || clip.status === 'removed') return bad(c, 'That message is already gone.', 404)
+  const card = await getCard(c.env.DB, 'id', clip.card_id)
+  if (b.action === 'hide' || b.action === 'unhide') {
+    await c.env.DB.prepare(`UPDATE clips SET status = ? WHERE id = ?`).bind(b.action === 'hide' ? 'hidden' : 'ready', clip.id).run()
+    await logEvent(c.env.DB, clip.card_id, b.action === 'hide' ? 'admin_hid' : 'admin_unhid')
+  } else if (b.action === 'remove') {
+    if (clip.storage_key) await c.env.CLIPS.delete(clip.storage_key)
+    await c.env.DB.prepare(`UPDATE clips SET status = 'removed', storage_key = NULL, text = NULL WHERE id = ?`).bind(clip.id).run()
+    await logEvent(c.env.DB, clip.card_id, 'admin_removed')
+  } else return bad(c, 'Hide, unhide, or remove.')
+  // a finished reel already has the message in it: say so, so nobody thinks it's gone from the reel
+  return c.json({ ok: true, inReel: !!card?.final_key })
+})
+app.delete('/api/admin/cards/:id', async (c) => {
+  const b = await c.req.json().catch(() => ({}))
+  const card = await getCard(c.env.DB, 'id', c.req.param('id'))
+  if (!card) return bad(c, 'No card with that id.', 404)
+  // typed confirmation: the first name of who it's for
+  if (String(b.confirm || '').trim().toLowerCase() !== firstName(card.recipient_name).toLowerCase()) return bad(c, `Type "${firstName(card.recipient_name)}" to confirm.`)
+  await expireCard(c.env, card.id, 'deleted_by_admin')
+  return c.json({ ok: true })
+})
+
+// put a failed or stuck reel back in the queue (the same as the host pressing make again)
+app.post('/api/admin/cards/:id/retry', async (c) => {
+  const card = await getCard(c.env.DB, 'id', c.req.param('id'))
+  if (!card) return bad(c, 'No card with that id.', 404)
+  if (!['failed', 'queued', 'stitching'].includes(card.status)) return bad(c, 'Only a failed or stuck reel can be retried.', 409)
+  const expiresAt = card.expires_at || plusDays(LIFETIME(c.env))
+  await c.env.DB.prepare(`UPDATE cards SET status = 'queued', stitch_error = NULL, expires_at = ? WHERE id = ?`).bind(expiresAt, card.id).run()
+  await logEvent(c.env.DB, card.id, 'sent') // a fresh try: the reel maker's try count starts again
+  await logEvent(c.env.DB, card.id, 'retried')
+  return c.json({ ok: true })
+})
+
+// ── the Monday digest: the week in one email to every admin ───────────────────────
+// Sent by the daily job on Mondays (ADMIN_TZ, default America/Los_Angeles), once a week. "Send me one now" on the admin
+// page sends it to just you, to try it.
+function tzOffset(env, at = new Date()) {
+  try {
+    const part = new Intl.DateTimeFormat('en-US', { timeZone: env.ADMIN_TZ || 'America/Los_Angeles', timeZoneName: 'shortOffset' }).formatToParts(at).find((p) => p.type === 'timeZoneName')?.value || ''
+    const m = part.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/)
+    return m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] || 0)) : 0
+  } catch { return -480 }
+}
+async function sendDigest(env, to) {
+  const d = await insightsData(env, { days: 7, tz: tzOffset(env) })
+  const a = d.activity || {}, p = d.prev || {}, f = d.cohort || {}
+  const pl = (n, w) => `${n} ${n === 1 ? w : `${w}s`}`
+  const ch = (now, before) => { const x = now - (before || 0); return x ? ` (${x > 0 ? '+' : '−'}${Math.abs(x)} on the week before)` : '' }
+  const rate = f.started >= 5 ? `${Math.round((f.opened / f.started) * 100)}% of cards became a reel the person watched within 14 days (${f.opened} of ${f.started} followed).` : null
+  const urgent = d.needs.filter((x) => x.level === 1).length
+  const best = (d.good || []).find((g) => g.type === 'replied' || g.type === 'reacted' || g.type === 'finished') || (d.good || [])[0]
+  const plays = (a.opened?.n || 0) + (a.guest_view?.n || 0)
+  const lines = [
+    `Here's churpie's week.`,
+    ...(rate ? [rate] : []),
+    `${pl(a.created?.cards || 0, 'new card')}${ch(a.created?.cards || 0, p.created?.cards)}, ${pl(a.clip?.n || 0, 'message')}${ch(a.clip?.n || 0, p.clip?.n)}, ${pl(a.made?.cards || 0, 'reel')} made, ${pl(plays, 'play')}.`,
+    ...(d.system || []).filter((s) => s.level === 1).map((s) => `Needs a look: ${s.title}.`),
+    urgent ? `${urgent} ${urgent === 1 ? 'card needs' : 'cards need'} you urgently.` : 'Nothing urgent on the list.',
+    ...(best ? [`A good moment: ${best.recipient}${{ replied: ' wrote a thank-you', reacted: ' sent a video back', finished: ' watched their reel to the end', opened: ' watched their reel', made: "'s reel was made", posted: "'s reel was shared", saved: ' saved their reel' }[best.type] || ''}.`] : []),
+  ]
+  let sent = 0
+  for (const email of to) {
+    const r = await sendEmail(env, { to: email, subject: `churpie this week: ${pl(a.created?.cards || 0, 'card')}, ${pl(a.made?.cards || 0, 'reel')}`, lines, button: { label: 'Open the admin page', url: `${env.APP_URL}/admin` }, why: "You're getting this because you're a churpie admin." })
+    if (r.ok) sent++
+  }
+  return { sent, lines }
+}
+async function weeklyDigest(env) {
+  const local = new Date(Date.now() + tzOffset(env) * 60e3)
+  if (local.getUTCDay() !== 1) return { skipped: 'not Monday' }
+  const done = await env.DB.prepare(`SELECT 1 FROM events WHERE card_id = '_admin' AND type = 'digest' AND at >= ? LIMIT 1`).bind(new Date(Date.now() - 6 * 86400e3).toISOString()).first()
+  if (done) return { skipped: 'already sent' }
+  const to = String(env.ADMIN_EMAILS || '').toLowerCase().split(/[\s,]+/).filter((x) => x.includes('@'))
+  const r = await sendDigest(env, to)
+  await logEvent(env.DB, '_admin', 'digest')
+  return r
+}
+app.post('/api/admin/digest', async (c) => {
+  if (!emailOn(c.env)) return bad(c, 'Email is off (RESEND_API_KEY is not set).', 503)
+  const r = await sendDigest(c.env, [c.get('admin')])
+  return r.sent ? c.json({ ok: true, lines: r.lines }) : bad(c, 'The email did not send. Check Resend.', 502)
 })
 
 app.get('/api/admin/hosts', async (c) => {
@@ -1357,6 +1700,234 @@ app.get('/api/admin/emails', async (c) => {
       WHERE e.type IN ('email_bounced','email_complained','email_changed') ORDER BY e.at DESC LIMIT 200`).all()
   return c.json({ events: results })
 })
+
+// Insights: what's working and what needs a hand. days = 7 | 30 | 90 | 0 (all time); tz = the viewer's offset from UTC
+// in minutes, so "a day" is their day; since = when they last looked; test = 1 to include the team's own test cards.
+// Two kinds of numbers, never mixed in one panel:
+//  · activity: things that happened in the window (cards made, messages, reels made, plays), whenever the card began
+//  · cards followed: cards started in the window, and what happened within 14 days of each one starting, so every card
+//    is judged over the same stretch of time. Cards younger than 14 days aren't followed yet; they get an early read.
+// Everything is read from card_facts and the events log, which outlive the cards; "needs attention" is cards still here.
+const SETTLE_DAYS = 14
+const median = (xs) => { const a = xs.filter((x) => Number.isFinite(x) && x >= 0).sort((p, q) => p - q); if (!a.length) return null; const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2 }
+const W14 = `strftime('%Y-%m-%dT%H:%M:%fZ', f.created_at, '+${SETTLE_DAYS} days')`
+const quote = (xs) => xs.map((t) => `'${String(t).replace(/'/g, "''")}'`).join(',')
+const ever = (types) => `EXISTS(SELECT 1 FROM events e WHERE e.card_id = f.card_id AND e.type IN (${quote(types)}))`
+const within = (types) => `EXISTS(SELECT 1 FROM events e WHERE e.card_id = f.card_id AND e.type IN (${quote(types)}) AND e.at <= ${W14})`
+const MADE14 = `((f.made_at IS NOT NULL AND f.made_at <= ${W14}) OR ${within(['made', 'opened', 'reminded'])})`
+const MADE_EVER = `(f.made_at IS NOT NULL OR ${ever(['made', 'opened', 'reminded'])})`
+// a healthy start: three or more messages in the card's first 48 hours, the best early sign it becomes a reel
+const HEALTHY = `((SELECT COUNT(*) FROM events e WHERE e.card_id = f.card_id AND e.type = 'clip' AND e.at <= strftime('%Y-%m-%dT%H:%M:%fZ', f.created_at, '+48 hours')) >= 3)`
+const ACTIVE = ['open', 'queued', 'stitching', 'failed']
+const HEALTH_TYPES = ['created', 'clip', 'sent', 'made', 'opened', 'halfway', 'finished', 'invite_view', 'saved', 'posted']
+
+// the team's own test cards: exact emails (ADMIN_EMAILS, INTERNAL_EMAILS) and whole domains (INTERNAL_DOMAINS)
+async function internalRules(env) {
+  const list = (v) => String(v || '').toLowerCase().split(/[\s,]+/).filter(Boolean)
+  const emails = [...new Set([...list(env.ADMIN_EMAILS), ...list(env.INTERNAL_EMAILS)])].filter((x) => x.includes('@'))
+  const domains = list(env.INTERNAL_DOMAINS).map((d) => d.replace(/^@/, '')).filter((d) => /^[a-z0-9.-]+$/.test(d))
+  const keys = await Promise.all(emails.map(hostKey))
+  return {
+    emails, domains,
+    facts: `NOT (COALESCE(f.host_key, '') IN (${quote(keys.length ? keys : ['-'])}) OR COALESCE(f.host_domain, '') IN (${quote(domains.length ? domains : ['-'])}))`,
+    live: `NOT (lower(COALESCE(c.host_email, '')) IN (${quote(emails.length ? emails : ['-'])}) OR substr(lower(COALESCE(c.host_email, '')), instr(c.host_email, '@') + 1) IN (${quote(domains.length ? domains : ['-'])}))`,
+  }
+}
+
+app.get('/api/admin/insights', async (c) => c.json(await insightsData(c.env, { days: c.req.query('days'), tz: c.req.query('tz'), since: c.req.query('since'), test: c.req.query('test') })))
+
+async function insightsData(env, q) {
+  const db = env.DB
+  await factsBackfill(db)
+  const days = Math.max(0, Math.min(3650, Math.round(Number(q.days ?? 30)) || 0))
+  const tz = Math.max(-840, Math.min(840, Math.round(Number(q.tz || 0)) || 0))
+  const local = `${tz >= 0 ? '+' : ''}${tz} minutes`
+  const since = q.since && !Number.isNaN(Date.parse(q.since)) ? new Date(q.since).toISOString() : null
+  const withTest = q.test === '1'
+  const rules = await internalRules(env)
+  const F = withTest ? '1 = 1' : rules.facts, L = withTest ? '1 = 1' : rules.live
+  const E = withTest ? '1 = 1' : `card_id NOT IN (SELECT f.card_id FROM card_facts f WHERE NOT (${rules.facts}))`
+  const iso = (dAgo) => new Date(Date.now() - dAgo * 86400e3).toISOString()
+  const from = days ? iso(days) : ''
+  const prevFrom = days ? iso(2 * days) : null
+  const cohortTo = iso(SETTLE_DAYS), cohortFrom = days ? iso(SETTLE_DAYS + days) : ''
+  const earlyFrom = days ? (iso(days) > cohortTo ? iso(days) : cohortTo) : cohortTo
+  const span = days || 90
+  const all = (sql, ...v) => db.prepare(sql).bind(...v).all().then((r) => r.results)
+  const one = (sql, ...v) => db.prepare(sql).bind(...v).first()
+  const IN_COHORT = `f.created_at >= ?1 AND f.created_at < ?2 AND ${F}`
+  const cohortSteps = (w) => `COUNT(*) AS started, COALESCE(SUM(${w(['clip'])}), 0) AS messaged, COALESCE(SUM(${HEALTHY}), 0) AS healthy,
+        COALESCE(SUM(${w(['sent'])}), 0) AS asked, COALESCE(SUM(${w === within ? MADE14 : MADE_EVER}), 0) AS reelMade, COALESCE(SUM(${w(['opened'])}), 0) AS opened,
+        COALESCE(SUM(${w(['halfway', 'finished'])}), 0) AS halfway, COALESCE(SUM(${w(['finished'])}), 0) AS finished,
+        COALESCE(SUM(${w(['saved'])}), 0) AS saved, COALESCE(SUM(${w(['posted'])}), 0) AS posted, COALESCE(SUM(${w(['replied'])}), 0) AS thanked,
+        COALESCE(SUM(${w(['reacted'])}), 0) AS reacted, COALESCE(SUM(${ever(['invite_view'])}), 0) AS invitesTracked,
+        (SELECT COUNT(*) FROM events e JOIN card_facts f ON f.card_id = e.card_id WHERE e.type = 'invite_view' AND ${IN_COHORT}) AS inviteViews,
+        (SELECT COUNT(*) FROM events e JOIN card_facts f ON f.card_id = e.card_id WHERE e.type = 'clip' AND ${IN_COHORT} AND ${ever(['invite_view'])}) AS inviteMessages`
+
+  const [series, activity, prev, cohort, early, weekly, moments, songs, looks, choices, reels, firsts, heat, young, hostMonths, attention, marks, now, health, sinceRows, good] = await Promise.all([
+    all(`SELECT type, strftime('%Y-%m-%d', at, ?2) AS day, COUNT(*) AS n, COUNT(DISTINCT card_id) AS cards FROM events
+      WHERE at >= ?1 AND type IN ('created','clip','made','opened') AND ${E} GROUP BY 1, 2 ORDER BY 2`, iso(span + 1), local),
+    all(`SELECT type, COUNT(*) AS n, COUNT(DISTINCT card_id) AS cards FROM events WHERE at >= ?1 AND ${E} GROUP BY type`, from),
+    prevFrom ? all(`SELECT type, COUNT(*) AS n, COUNT(DISTINCT card_id) AS cards FROM events WHERE at >= ?1 AND at < ?2 AND ${E} GROUP BY type`, prevFrom, from) : Promise.resolve([]),
+    // followed cards: each step counted only if it happened within 14 days of the card starting
+    one(`SELECT ${cohortSteps(within)},
+        COALESCE(SUM(${ever(['failed'])}), 0) AS failed, COALESCE(SUM(${ever(['quiet'])}), 0) AS quiet, COALESCE(SUM(${ever(['reopened'])}), 0) AS reopened,
+        COALESCE(SUM(${ever(['extended'])}), 0) AS extended, COALESCE(SUM(${ever(['expired'])} AND NOT ${MADE_EVER}), 0) AS deletedNoReel,
+        (SELECT COUNT(*) FROM events e JOIN card_facts f ON f.card_id = e.card_id WHERE e.type = 'optin' AND ${IN_COHORT}) AS optins,
+        (SELECT COUNT(*) FROM events e JOIN card_facts f ON f.card_id = e.card_id WHERE e.type = 'told' AND ${IN_COHORT}) AS told
+      FROM card_facts f WHERE ${IN_COHORT}`, cohortFrom, cohortTo),
+    // the early read: cards too young to follow, as they stand so far
+    one(`SELECT ${cohortSteps(ever)} FROM card_facts f WHERE ${IN_COHORT}`, earlyFrom, new Date().toISOString()),
+    // the main number, week by week: cards started that week that became a watched reel within 14 days
+    all(`SELECT date(f.created_at, ?1, '-6 days', 'weekday 1') AS week, COUNT(*) AS started, COALESCE(SUM(${MADE14}), 0) AS made, COALESCE(SUM(${within(['opened'])}), 0) AS watched
+      FROM card_facts f WHERE f.created_at >= ?2 AND ${F} GROUP BY 1 ORDER BY 1`, local, iso(7 * 17)),
+    all(`SELECT COALESCE(f.moment, '') AS moment, COUNT(*) AS started, SUM(${within(['clip'])}) AS messaged, SUM(${MADE14}) AS made,
+        SUM(${within(['opened'])}) AS opened, SUM(${within(['posted'])}) AS posted, ROUND(AVG(f.messages), 1) AS avgMessages
+      FROM card_facts f WHERE ${IN_COHORT} GROUP BY 1 ORDER BY started DESC`, cohortFrom, cohortTo),
+    all(`SELECT COALESCE(f.song, '') AS song, COUNT(*) AS cards, SUM(${MADE14}) AS made FROM card_facts f WHERE ${IN_COHORT} AND f.moment IS NOT NULL GROUP BY 1 ORDER BY cards DESC`, cohortFrom, cohortTo),
+    all(`SELECT COALESCE(f.vibe, '') AS vibe, COUNT(*) AS cards, SUM(${MADE14}) AS made FROM card_facts f WHERE ${IN_COHORT} AND f.moment IS NOT NULL GROUP BY 1 ORDER BY cards DESC`, cohortFrom, cohortTo),
+    one(`SELECT COUNT(*) AS cards, COALESCE(SUM(photo), 0) AS photo, COALESCE(SUM(design), 0) AS design, COALESCE(SUM(song IS NOT NULL), 0) AS song,
+        COALESCE(SUM(google), 0) AS google, COALESCE(SUM(business), 0) AS business, COALESCE(SUM(clip_seconds = 30), 0) AS long,
+        COALESCE(SUM(song IS NOT NULL AND ${MADE14}), 0) AS songMade, COALESCE(SUM(song IS NULL AND ${MADE14}), 0) AS noSongMade
+      FROM card_facts f WHERE ${IN_COHORT} AND f.moment IS NOT NULL`, cohortFrom, cohortTo),
+    one(`SELECT COUNT(*) AS reels, COALESCE(SUM(messages), 0) AS messages, COALESCE(SUM(videos), 0) AS videos, COALESCE(SUM(notes), 0) AS notes,
+        COALESCE(SUM(hidden), 0) AS hidden, COALESCE(SUM(seconds), 0) AS seconds,
+        COALESCE(SUM(messages = 1), 0) AS b1, COALESCE(SUM(messages BETWEEN 2 AND 4), 0) AS b2, COALESCE(SUM(messages BETWEEN 5 AND 9), 0) AS b5,
+        COALESCE(SUM(messages BETWEEN 10 AND 19), 0) AS b10, COALESCE(SUM(messages >= 20), 0) AS b20, MAX(messages) AS most
+      FROM card_facts f WHERE f.made_at >= ?1 AND f.messages IS NOT NULL AND ${F}`, from),
+    all(`SELECT f.created_at AS created,
+        (SELECT MIN(at) FROM events WHERE card_id = f.card_id AND type = 'clip') AS firstClip,
+        (SELECT MIN(at) FROM events WHERE card_id = f.card_id AND type = 'sent') AS asked,
+        COALESCE((SELECT MIN(at) FROM events WHERE card_id = f.card_id AND type = 'made'), f.made_at) AS made,
+        (SELECT MIN(at) FROM events WHERE card_id = f.card_id AND type = 'opened') AS opened,
+        f.make_seconds AS makeSeconds
+      FROM card_facts f WHERE ${IN_COHORT} ORDER BY f.created_at DESC LIMIT 3000`, cohortFrom, cohortTo),
+    all(`SELECT type, CAST(strftime('%w', at, ?2) AS INTEGER) AS wd, CAST(strftime('%H', at, ?2) AS INTEGER) AS h, COUNT(*) AS n
+      FROM events WHERE type IN ('created','clip') AND at >= ?1 AND ${E} GROUP BY 1, 2, 3`, from, local),
+    one(`SELECT COUNT(*) AS n FROM card_facts f WHERE f.created_at >= ?1 AND ${F}`, earlyFrom),
+    all(`SELECT substr(first, 1, 7) AS month, COUNT(*) AS hosts, SUM(cards > 1) AS returned, SUM(cards) AS cards FROM
+        (SELECT host_key, MIN(created_at) AS first, COUNT(*) AS cards FROM card_facts f WHERE host_key IS NOT NULL AND ${F} GROUP BY host_key)
+      GROUP BY 1 ORDER BY 1 DESC LIMIT 12`),
+    all(`SELECT c.id, c.recipient_name, c.host_name, c.host_email, c.status, c.created_at, c.sent_at, c.expires_at, c.deadline_at, c.stitch_error,
+        (SELECT COUNT(*) FROM clips WHERE card_id = c.id AND status = 'ready') AS messages,
+        (SELECT MAX(at) FROM events WHERE card_id = c.id AND type = 'sent') AS asked_at,
+        (SELECT MAX(at) FROM events WHERE card_id = c.id AND type = 'nudged') AS nudged_at,
+        EXISTS(SELECT 1 FROM events WHERE card_id = c.id AND type = 'saved') AS saved,
+        EXISTS(SELECT 1 FROM events WHERE card_id = c.id AND type = 'reminded') AS reminded,
+        (SELECT text || ' — ' || substr(by_email, 1, instr(by_email, '@') - 1) FROM admin_notes WHERE card_id = c.id ORDER BY at DESC LIMIT 1) AS note,
+        ${EMAIL_STATE} AS email_state
+      FROM cards c
+      WHERE (c.status IN ('failed','queued','stitching')
+         OR (c.status = 'ready' AND c.sent_at < ?1)
+         OR (c.status IN ('ready','sent') AND c.expires_at < ?2)
+         OR (c.status = 'open' AND c.created_at < ?3)
+         OR (c.status = 'open' AND c.deadline_at IS NOT NULL AND c.deadline_at < ?4)
+         OR (${EMAIL_STATE}) IN ('bounced','spam report','waiting')) AND ${L}
+      ORDER BY c.created_at DESC LIMIT 300`, iso(2), iso(-3), iso(3), iso(-1)),
+    all(`SELECT card_id, kind, state, until, status_at, at, by_email, note FROM admin_marks`),
+    one(`SELECT
+        (SELECT COUNT(*) FROM cards c WHERE ${L}) AS cards,
+        (SELECT COUNT(*) FROM cards c WHERE c.status = 'open' AND ${L}) AS open,
+        (SELECT COUNT(*) FROM cards c WHERE c.status IN ('queued','stitching') AND ${L}) AS making,
+        (SELECT COUNT(*) FROM cards c WHERE c.status = 'ready' AND ${L}) AS ready,
+        (SELECT COUNT(*) FROM cards c WHERE c.status = 'sent' AND ${L}) AS sent,
+        (SELECT COUNT(*) FROM cards c WHERE c.status = 'failed' AND ${L}) AS failed,
+        (SELECT COUNT(DISTINCT c.host_email) FROM cards c WHERE c.host_email IS NOT NULL AND ${L}) AS hosts,
+        (SELECT COUNT(*) FROM (SELECT c.host_email FROM cards c WHERE c.host_email IS NOT NULL AND ${L} GROUP BY c.host_email HAVING COUNT(*) > 1)) AS repeatHosts,
+        (SELECT COUNT(*) FROM cards c WHERE c.account_type = 'business' AND ${L}) AS business,
+        (SELECT COALESCE(SUM(k.bytes), 0) FROM clips k JOIN cards c ON c.id = k.card_id WHERE k.status IN ('uploading','ready','hidden') AND ${L}) AS bytes,
+        (SELECT COUNT(*) FROM clips k JOIN cards c ON c.id = k.card_id WHERE k.status = 'hidden' AND ${L}) AS hidden,
+        (SELECT COUNT(*) FROM cards c WHERE ${L} AND EXISTS(SELECT 1 FROM events WHERE card_id = c.id AND type = 'needs_verify') AND NOT EXISTS(SELECT 1 FROM events WHERE card_id = c.id AND type = 'verified')) AS unconfirmed,
+        (SELECT COUNT(*) FROM events WHERE type IN ('email_bounced','email_complained') AND at >= ?1 AND ${E}) AS emailProblems30`, iso(30)),
+    // is tracking still flowing? when each event was last recorded, and how often it usually is
+    all(`SELECT type, MAX(at) AS last, SUM(at >= ?1) AS n7, SUM(at < ?1 AND at >= ?2) AS n28 FROM events WHERE type IN (${quote(HEALTH_TYPES)}) GROUP BY type`, iso(7), iso(35)),
+    since ? all(`SELECT type, COUNT(*) AS n, COUNT(DISTINCT card_id) AS cards FROM events WHERE at > ?1 AND type IN ('created','clip','made','opened','finished','failed','replied','reacted') AND ${E} GROUP BY type`, since) : Promise.resolve([]),
+    // good moments, newest first, first names only
+    all(`SELECT e.type, MAX(e.at) AS at, c.id, c.recipient_name, c.host_name, (SELECT COUNT(*) FROM clips WHERE card_id = c.id AND status = 'ready') AS n
+      FROM events e JOIN cards c ON c.id = e.card_id
+      WHERE e.type IN ('opened','finished','replied','reacted','posted','saved','made') AND e.at >= ?1 AND ${L}
+      GROUP BY e.card_id, e.type ORDER BY at DESC LIMIT 40`, iso(14)),
+  ])
+
+  // needs attention: one row per card, every reason with what to do. Urgency depends on whether the card is still in
+  // motion. Reasons an admin marked handled (until the card moves on) or snoozed (until a time) are left out.
+  const nowMs = Date.now(), hrs = (t) => (t ? (nowMs - Date.parse(t)) / 3600e3 : 0)
+  const long = (h) => (h < 1 ? `${Math.round(h * 60)} minutes` : h < 48 ? `${Math.round(h)} hours` : `${Math.round(h / 24)} days`)
+  const markOf = new Map(marks.map((m) => [`${m.card_id}|${m.kind}`, m]))
+  const byCard = new Map(), handled = []
+  let hidden = 0
+  for (const k of attention) {
+    const active = ACTIVE.includes(k.status)
+    const add = (level, kind, why, todo, actions) => {
+      const m = markOf.get(`${k.id}|${kind}`)
+      if (m && ((m.state === 'handled' && m.status_at === k.status) || (m.state === 'snoozed' && m.until && Date.parse(m.until) > nowMs))) {
+        hidden++; handled.push({ id: k.id, recipient: k.recipient_name, host: k.host_name, kind, why, state: m.state, until: m.until, at: m.at, by: (m.by_email || '').split('@')[0], note: m.note }); return
+      }
+      if (k.reminded) actions = actions.filter((a) => !(kind === 'deleting' && a === 'nudge'))
+      let row = byCard.get(k.id)
+      if (!row) byCard.set(k.id, (row = { id: k.id, recipient: k.recipient_name, host: k.host_name, hostName: k.host_name, hasEmail: !!k.host_email, status: k.status, email_state: k.email_state, messages: k.messages, level, reasons: [], since: k.asked_at || k.created_at, nudgedAt: k.nudged_at, note: k.note }))
+      row.reasons.push({ level, kind, why, todo, actions }); row.level = Math.min(row.level, level)
+    }
+    if (k.status === 'failed') add(1, 'failed', `Reel failed${k.stitch_error ? `: ${k.stitch_error}` : ''}`, 'Retry it. If it fails again, check the reel maker logs.', ['retry'])
+    else if (k.status === 'stitching' && hrs(k.asked_at) > 0.5) add(1, 'stuck', `Being made for ${long(hrs(k.asked_at))}`, 'Check the reel maker is running (Cloud Run logs), then retry.', ['retry'])
+    else if (k.status === 'queued' && hrs(k.asked_at) > 0.25) add(1, 'stuck', `Waiting ${long(hrs(k.asked_at))} for the reel maker`, 'The reel maker may be asleep or broken. Check STITCHER_URL and Cloud Run.', ['retry'])
+    if (k.email_state === 'bounced' || k.email_state === 'spam report') {
+      if (active) add(1, 'email', `Host email ${k.email_state}`, 'They can\'t get their board link or the reel. Look for a message from them in your inbox, then fix the address.', ['inbox', 'fix'])
+      else if (k.status === 'ready') add(2, 'email', `Host email ${k.email_state}, reel waiting`, 'They may not know the reel is ready. Look for a message from them, then fix the address.', ['inbox', 'fix'])
+      else add(3, 'email', `Host email ${k.email_state} (reel already watched)`, 'Nothing is blocked. Fix it if they make another card.', ['fix'])
+    } else if (k.email_state === 'waiting' && k.status === 'open' && hrs(k.created_at) > 24) add(2, 'email', 'Host never confirmed their email', 'They may have a typo or a spam folder. Resend the link, or fix the address.', ['resend', 'fix'])
+    if (k.status === 'ready' && hrs(k.sent_at) > 48) add(2, 'unopened', `Made ${long(hrs(k.sent_at))} ago, not watched yet`, `${firstName(k.recipient_name)} hasn't opened it. The host may not have sent the link.`, ['nudge'])
+    if (['ready', 'sent'].includes(k.status) && k.expires_at && Date.parse(k.expires_at) < nowMs + 3 * 86400e3 && !k.saved) {
+      add(k.status === 'ready' ? 2 : 3, 'deleting', `Deletes ${new Date(k.expires_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, never saved`, 'Nobody has downloaded it. A 2-day reminder goes out automatically.', ['nudge'])
+    }
+    // a host who set a last day weeks away is in no hurry: only flag an empty card when its last day is close, or not set
+    if (k.status === 'open' && !k.messages && hrs(k.created_at) > 72 && (!k.deadline_at || Date.parse(k.deadline_at) < nowMs + 3 * 86400e3)) add(3, 'empty', `No messages in ${long(hrs(k.created_at))}`, 'The invite may not have gone out. A nudge reminds the host to share it.', ['nudge'])
+    if (k.status === 'open' && k.deadline_at && Date.parse(k.deadline_at) < nowMs + 86400e3) add(2, 'deadline', Date.parse(k.deadline_at) < nowMs ? 'Last day has passed, reel not made' : 'Last day is within 24 hours', `${k.messages} message${k.messages === 1 ? '' : 's'} in. The host still needs to press make.`, ['nudge'])
+  }
+  // problems with churpie itself, not one card: the reel maker not taking jobs, email off, a run of bounces, quiet tracking
+  const system = []
+  const stuckIds = attention.filter((k) => (k.status === 'queued' && hrs(k.asked_at) > 0.25) || (k.status === 'stitching' && hrs(k.asked_at) > 0.5)).map((k) => k.id)
+  if (!env.STITCHER_URL) system.push({ level: 1, kind: 'reelmaker', title: 'The reel maker isn\'t connected', detail: 'STITCHER_URL isn\'t set, so no reels can be made.', cards: stuckIds })
+  else if (stuckIds.length) {
+    const oldest = Math.max(...attention.filter((k) => stuckIds.includes(k.id)).map((k) => hrs(k.asked_at)))
+    system.push({ level: 1, kind: 'reelmaker', title: `The reel maker hasn't finished a job in ${long(oldest)}`, detail: `${stuckIds.length} ${stuckIds.length === 1 ? 'reel is' : 'reels are'} waiting. Check Cloud Run (logs and that the service is running), then retry them all.`, cards: stuckIds })
+  }
+  if (!emailOn(env)) system.push({ level: 1, kind: 'email', title: 'Email is off', detail: 'RESEND_API_KEY isn\'t set, so hosts aren\'t getting their board links or reel emails.', cards: [] })
+  const bounces24 = await db.prepare(`SELECT COUNT(*) AS n FROM events WHERE type IN ('email_bounced','email_complained') AND at >= ?`).bind(iso(1)).first()
+  if (bounces24.n >= 3) system.push({ level: 2, kind: 'bounces', title: `${bounces24.n} emails bounced in the last day`, detail: 'That\'s more than usual. Check Resend for a sending problem before fixing cards one by one.', cards: [] })
+  const quietSignals = HEALTH_TYPES.filter((type) => { const h = health.find((x) => x.type === type); return h && !h.n7 && (h.n28 || 0) / 4 >= 2 })
+  if (quietSignals.length) system.push({ level: 2, kind: 'tracking', title: 'Some tracking went quiet', detail: `Nothing recorded in 7 days for: ${quietSignals.join(', ')}. Check those pages still report in.`, cards: [] })
+  const needs = [...byCard.values()]
+  for (const n of needs) n.reasons.sort((p, q) => p.level - q.level)
+  needs.sort((p, q) => p.level - q.level || String(q.since).localeCompare(String(p.since)))
+  const lt = new Date(nowMs + tz * 60e3), midnight = new Date(Date.UTC(lt.getUTCFullYear(), lt.getUTCMonth(), lt.getUTCDate()) - tz * 60e3).toISOString()
+  const handledToday = marks.filter((m) => m.state === 'handled' && m.at >= midnight).length
+
+  const gap = (a, b) => (a && b ? (Date.parse(b) - Date.parse(a)) / 3600e3 : null)
+  const stat = (xs) => { const v = xs.filter((x) => x != null && Number.isFinite(x) && x >= 0); return { median: median(v), n: v.length } }
+  const timing = {
+    firstMessage: stat(firsts.map((r) => gap(r.created, r.firstClip))),
+    askedForReel: stat(firsts.map((r) => gap(r.created, r.asked))),
+    reelMaking: stat(firsts.map((r) => (r.makeSeconds != null ? r.makeSeconds / 3600 : null))),
+    firstOpen: stat(firsts.map((r) => gap(r.made, r.opened))),
+  }
+  // a week is complete once its newest card has had its 14 days
+  const weeks = weekly.map((w) => ({ ...w, complete: Date.parse(`${w.week}T00:00:00Z`) - tz * 60e3 + (7 + SETTLE_DAYS) * 86400e3 <= nowMs }))
+  // tracking that went quiet: nothing in 7 days when it usually comes in a few times a week
+  const healthOut = HEALTH_TYPES.map((type) => { const h = health.find((x) => x.type === type) || { n7: 0, n28: 0, last: null }; const perWeek = (h.n28 || 0) / 4; return { type, last: h.last, n7: h.n7 || 0, perWeek, quiet: !h.n7 && perWeek >= 2 } })
+  const seen = new Set(), moments_ = []
+  for (const g of good) { const k = `${g.id}|${g.type}`; if (seen.has(k)) continue; seen.add(k); moments_.push({ type: g.type, at: g.at, id: g.id, recipient: firstName(g.recipient_name), host: firstName(g.host_name), n: g.n }); if (moments_.length >= 12) break }
+  const byType = (rows) => Object.fromEntries(rows.map((r) => [r.type, { n: r.n, cards: r.cards }]))
+  return {
+    days, span, tz, settleDays: SETTLE_DAYS, withTest, testRules: { emails: rules.emails.length, domains: rules.domains },
+    window: { from, to: new Date().toISOString() },
+    cohortWindow: { from: cohortFrom || null, to: cohortTo, inProgress: young.n },
+    activity: byType(activity), prev: days ? byType(prev) : null, series, heat,
+    cohort, early, weeks, moments, songs, looks, choices, timing, hostMonths, reels,
+    needs, hiddenNeeds: hidden, handledToday, now, health: healthOut,
+    since: since ? { at: since, ...byType(sinceRows) } : null, good: moments_, system, handled,
+  }
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Pages: static HTML from /public with link-preview metadata filled in
@@ -1449,9 +2020,12 @@ async function expireCard(env, id, why) {
   const keys = [...listed.objects, ...finals.objects, ...og.objects].map((o) => o.key)
   if (keys.length) await env.CLIPS.delete(keys)
   // names, notes, the question and every email go too; only the anonymous event log remains (counts, dates)
-  await notifyDb(env.DB)
+  await notifyDb(env.DB); await factsDb(env.DB)
   await env.DB.batch([
     env.DB.prepare(`DELETE FROM notify WHERE card_id = ?`).bind(id),
+    env.DB.prepare(`DELETE FROM admin_marks WHERE card_id = ?`).bind(id),
+    env.DB.prepare(`DELETE FROM admin_notes WHERE card_id = ?`).bind(id),
+    env.DB.prepare(`DELETE FROM invite_seen WHERE card_id = ?`).bind(id),
     env.DB.prepare(`DELETE FROM reactions WHERE card_id = ?`).bind(id),
     env.DB.prepare(`DELETE FROM replies WHERE card_id = ?`).bind(id),
     env.DB.prepare(`DELETE FROM clips WHERE card_id = ?`).bind(id),
@@ -1560,7 +2134,7 @@ async function wakeStitcher(env, scheduledTime = Date.now()) {
 export default {
   fetch: app.fetch,
   scheduled: (event, env, ctx) => {
-    if (event.cron !== '* * * * *') return ctx.waitUntil(sweep(env))
+    if (event.cron !== '* * * * *') return ctx.waitUntil(sweep(env).then(() => weeklyDigest(env)).catch((e) => console.error('daily job', e)))
     ctx.waitUntil(wakeStitcher(env, event.scheduledTime))
     ctx.waitUntil(tellContributors(env).catch((e) => console.error('tell contributors failed', e)))
   },

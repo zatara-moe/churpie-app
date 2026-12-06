@@ -234,7 +234,14 @@ const ICON = {
   x: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
 }
 
-async function load() { return api(`/api/host/${token}`) }
+async function load() {
+  const d = await api(`/api/host/${token}`)
+  // the watch page skips counting visits from this browser: the host checking their own link isn't the person opening it
+  try { const w = String(d?.card?.links?.watch || '').split('/w/')[1]; if (w) localStorage.setItem(`churpie:hostOf:${w}`, '1') } catch {}
+  // and the host opening their own invite isn't a friend opening it
+  try { const i = String(d?.card?.links?.invite || '').split('/c/')[1]; if (i) localStorage.setItem(`churpie:seen:${i}`, '1') } catch {}
+  return d
+}
 async function refresh() { data = await load(); render() }
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(`churpie:${k}:${token}`)) ?? d } catch { return d } },

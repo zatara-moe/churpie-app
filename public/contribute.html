@@ -269,6 +269,8 @@ import { setNavTitle } from '/brand.js'
 const cardId = location.pathname.split('/')[2]
 const editToken = new URLSearchParams(location.search).get('edit')
 const card = await api(`/api/cards/${cardId}/public`).catch((e) => { document.body.innerHTML = `<main class="wrap"><p class="card">${escapeHtml(e.message)}</p></main>`; throw e })
+// counted once per phone: invites opened vs messages sent shows how well a card spreads
+try { if (!localStorage.getItem(`churpie:seen:${cardId}`)) { localStorage.setItem(`churpie:seen:${cardId}`, '1'); api(`/api/cards/${cardId}/seen`, { method: 'POST' }).catch(() => {}) } } catch {}
 const first = firstName(card.recipientName)
 const LIMIT = card.clipSeconds
 // the host going first from their own board: their name is already filled in, and "done" leads back to the board
