@@ -83,6 +83,10 @@
   .vp-verse { font-family: 'Crimson Text', Georgia, serif; font-style: italic; font-weight: 400; font-size: 17px; line-height: 1.35; color: #2E2A24; }
   .vp-ref { font-family: 'Crimson Text', Georgia, serif; font-weight: 600; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #6E5219; }
   .verse-picks .choice[aria-pressed="true"] { border-color: var(--pink); box-shadow: 0 0 0 2px var(--pink); }
+  .verse-picks.folded .choice:not([aria-pressed=true]) { display: none; } /* the verse the church page already chose; "Show other verses" opens the rest */
+  body.bless #back3 { width: auto; flex: 0 0 auto; } body.bless #makeBtn { flex: 1; min-width: 0; } /* room for the longer Blessing button on one line */
+  @media (max-width: 959px) { body.bless .live { position: static; } } /* on a phone, a pinned preview takes 40% of the screen; worst with large text */
+  .dlc-line { margin: 0 0 10px; font-size: 15px; line-height: 1.45; color: #5B2A54; } .dlc-line a { color: #5B2A54; font-weight: 600; white-space: nowrap; } .dlc-line small { display: block; font-size: 13px; color: var(--ink-soft, #6b6259); }
   .occ-ic { width: 36px; height: 36px; border-radius: 10px; background: var(--paper); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .occs.folded { grid-template-columns: 1fr; } .occs.folded .choice:not([aria-pressed=true]) { display: none; }
   .when { display: flex; flex-wrap: wrap; gap: 8px; } .when .choice { min-height: 44px; padding: 8px 14px; width: auto; }
@@ -106,7 +110,7 @@
 
   <!-- step 1: who and what -->
   <form id="step1" class="stack card" autocomplete="off">
-    <div class="hidden" id="fromLine" style="margin: 0; background: var(--amber-pale, #FFF3D6); border-radius: 14px; padding: 12px 14px; font-size: 15px; line-height: 1.45"><b>Started from Digital Lutheran Church</b><br>Churpie is a separate website that gathers short videos and written notes from family and friends into one video. Digital Lutheran Church never sees your card or anyone's message.</div>
+    <p class="dlc-line hidden" id="dlcLine">With Digital Lutheran Church · <a id="dlcLineBack" href="https://www.digitallutheranchurch.com/pray/for/">Back to prayers</a><small>Churpie is a separate website. The church never sees your card or anyone's message.</small></p>
     <h1>Who's this one for?</h1>
     <label class="field"><span>Their first name <span class="eg">· like Rosa, or Rosa &amp; Sam</span></span><input type="text" name="recipientName" required maxlength="60" autocapitalize="words"></label>
     <label class="field"><span>Your name <span class="eg">· so people know who's asking</span></span><input type="text" name="hostName" required maxlength="60" autocapitalize="words" autocomplete="given-name"></label>
@@ -123,8 +127,9 @@
     <h1 id="askH">What should everyone answer?</h1>
     <div class="stack hidden" id="blessPick" style="gap: 8px">
       <h3>What are they going through?</h3>
-      <p class="ghost" style="margin-top: -4px">This picks the verse on the front of the card, under their name.</p>
+      <p class="ghost" style="margin-top: -4px" id="verseP">This picks the verse on the front of the card, under their name.</p>
       <div class="verse-picks" id="verses" role="group" aria-label="verse"></div>
+      <button type="button" class="btn quiet hidden" id="verseChange" style="align-self: flex-start; min-height: 44px; padding: 0; color: var(--pink-deep); width: auto">Show other verses</button>
     </div>
     <p class="muted" id="askP">Everyone sees this question right before they record, and it opens the reel. One question turns 20 hellos into one story.</p>
     <label class="field">The question
@@ -156,7 +161,7 @@
     <p class="muted" id="coverSub">It's the first thing they see when they press play. Pick a look and a song. You can change both later.</p>
     <button type="button" class="btn outline hidden" id="lookToggle" style="align-self: flex-start; width: auto">Change the look or song</button>
     <div id="themes"></div>
-    <h2 style="margin-top: 8px">Where should we send your card?</h2>
+    <h2 style="margin-top: 8px" id="sendH">Where should we send your card?</h2>
     <div id="googleBox" class="stack hidden" style="gap: 8px; align-items: center">
       <div id="googleBtn" style="min-height: 44px"></div>
       <p class="muted" style="margin: 0; font-size: 14px">One tap, and your card opens right away.</p>
@@ -327,7 +332,7 @@ function showEmail(on) {
 // and says where they came from so they know they're in the right place. Nothing about them goes back to DLC.
 const fromDlc = new URLSearchParams(location.search).get('from') === 'dlc'
 const picked = moments.find((m) => m.id === (new URLSearchParams(location.search).get('moment') || (fromDlc ? 'blessing' : '')))
-if (fromDlc) $('#fromLine').classList.remove('hidden')
+if (fromDlc) $('#dlcLine').classList.remove('hidden')
 // a Blessing card starts in the Hymnal design; leaving Blessing drops it again
 const fitBlessing = () => { if (state.moment === 'blessing' && !state.design) state.design = { ...PRESETS.hymnal }; else if (state.moment !== 'blessing' && state.design?.decor?.includes('dove') && state.design?.type === 'hymnal') state.design = null }
 if (picked) { state.moment = picked.id; state.vibe = picked.vibe; fitBlessing(); $('#moments').classList.add('folded'); $('#occChange').classList.remove('hidden') }
@@ -338,7 +343,13 @@ const forName = new URLSearchParams(location.search).get('for')
 const hostParam = (new URLSearchParams(location.search).get('host') || '').slice(0, 60)
 if (hostParam) $('#step1 [name=hostName]').value = hostParam
 const verseParam = new URLSearchParams(location.search).get('verse')
-if (verseParam && VERSES[verseParam]) state.verse = verseParam
+if (verseParam && VERSES[verseParam]) {
+  state.verse = verseParam
+  // the church page already chose the verse that fits (sick, grief…), so don't ask again: show it, with a way to change
+  $('#verses').classList.add('folded'); $('#verseChange').classList.remove('hidden')
+  $('#verseP').textContent = 'Chosen for you. This verse goes on the front of the card, under their name.'
+  $('#verseChange').onclick = () => { $('#verses').classList.remove('folded'); $('#verseChange').classList.add('hidden'); $('#verseP').textContent = 'This picks the verse on the front of the card, under their name.' }
+}
 if (forName) $('#step1 [name=recipientName]').value = forName.slice(0, 60)
 // they already picked a name and a moment on the home page, so the next thing to fill is their own name
 if (forName && picked) setTimeout(() => $('#step1 [name=hostName]').focus({ preventScroll: true }), 300)
@@ -416,6 +427,8 @@ $('#moments').addEventListener('click', fitTones)
 fitTones()
 // A Blessing card speaks plainly: "video", not "reel", and an invitation instead of a question to answer
 function reelWord() { return state.moment === 'blessing' ? 'video' : 'reel' }
+// "Make the card" read as finished; a Blessing says what it starts, in the same words as the church box
+function makeLabel() { return state.moment === 'blessing' ? 'Start the blessing' : 'Make the card' }
 function fitCopy() {
   const b = state.moment === 'blessing'
   document.body.classList.toggle('bless', b) // the quiet skin (public/app.css)
@@ -443,6 +456,13 @@ function renderThemes() {
     $('#lookToggle').onclick = () => { $('#lookToggle').dataset.open = '1'; $('#lookToggle').classList.add('hidden'); $('#themes').classList.remove('hidden'); $('#coverH').textContent = 'Make the cover'; renderThemes() }
   }
   const name = firstName($('#step1 [name=recipientName]').value)
+  const bl = state.moment === 'blessing'
+  // "send your card" read as sending it to them now; it's the organiser's own email
+  $('#sendH').textContent = bl ? 'Where should we send your link?' : 'Where should we send your card?'
+  if (bl && !$('#emailNote').dataset.warned) $('#emailNote').textContent = `Your own email, not ${name ? name + '\u2019s' : 'theirs'}. We'll send you the link to share, and the finished video later. No newsletter.`
+  $('#makeBtn').textContent = makeLabel()
+  // someone sick or grieving: a gentle week, so the video gets finished. Only until the host picks for themselves
+  if (!$('#when').dataset.touched) $(`#when [data-days="${bl ? '7' : ''}"]`).click()
   $('#coverSub').textContent = state.moment === 'blessing'
     ? `We've picked a gentle look and a quiet song for ${name || 'them'}. You can keep it just as it is, or change it.`
     : `It's the first thing ${name || 'they'} ${name ? verb(name, 'sees', 'see') : 'see'} when they press play. Pick a look and a song. You can change both later.`
@@ -458,6 +478,7 @@ function go(n) {
   ;[1, 2, 3].forEach((i) => { $(`#step${i}`).classList.toggle('hidden', i !== n); $(`#s${i}`).classList.toggle('on', i <= n) })
   $('#stepLabel').textContent = `Step ${n} of 3`
   $('#live').classList.toggle('hidden', n === 3)
+  if (fromDlc) $(`#step${n}`).prepend($('#dlcLine')) // the church line stays on top of whichever step is showing
   if (n === 3) renderThemes()
   else designer?.stop()
   window.scrollTo({ top: 0 })
@@ -502,6 +523,7 @@ $('#back3').onclick = () => go(2)
 // last day: plain choices; "Pick a day" opens the phone's own date picker
 $('#when').addEventListener('click', (e) => {
   const b = e.target.closest('.choice'); if (!b) return
+  if (e.isTrusted) $('#when').dataset.touched = '1'
   $$('#when .choice').forEach((x) => x.setAttribute('aria-pressed', x === b))
   const inp = $('#deadlineAt'), d = b.dataset.days
   inp.classList.toggle('hidden', d !== 'pick')
@@ -534,6 +556,7 @@ function mailButtons(email) {
 // carries on past the video. Only for cards started there, and only to pages checked live on 2026-12-06.
 const DLC = 'https://www.digitallutheranchurch.com'
 const DLC_PRAYER = { healing: ['/pray/for/someone-who-is-sick/', 'A prayer for someone who is sick'], comfort: ['/pray/for/grief/', 'A prayer when you\u2019re grieving'] }
+if (fromDlc) $('#dlcLineBack').href = DLC + (DLC_PRAYER[state.verse] || ['/pray/for/'])[0]
 function showDlcBack(first) {
   if (!fromDlc || state.moment !== 'blessing') return
   const [path, title] = DLC_PRAYER[state.verse] || ['/pray/for/', 'A moment of peace: short prayers for what you\u2019re carrying']
@@ -614,8 +637,8 @@ $('#step3').addEventListener('submit', async (e) => {
     // ask once; pressing Make the card again keeps what they typed
     $('#emailNote').dataset.warned = typed
     $('#emailNote').classList.remove('hidden')
-    $('#emailNote').innerHTML = `Did you mean <a href="#" id="useBetter"><b>${escapeHtml(better)}</b></a>? Tap it to fix, or press Make the card again to keep yours.`
-    $('#useBetter').onclick = (ev) => { ev.preventDefault(); $('#step3 [name=hostEmail]').value = better; $('#emailNote').textContent = 'Fixed. Press Make the card.' }
+    $('#emailNote').innerHTML = `Did you mean <a href="#" id="useBetter"><b>${escapeHtml(better)}</b></a>? Tap it to fix, or press ${makeLabel()} again to keep yours.`
+    $('#useBetter').onclick = (ev) => { ev.preventDefault(); $('#step3 [name=hostEmail]').value = better; $('#emailNote').textContent = `Fixed. Press ${makeLabel()}.` }
     return
   }
   const btn = $('#makeBtn'); btn.disabled = true; btn.textContent = 'Making it...'
@@ -678,7 +701,7 @@ $('#step3').addEventListener('submit', async (e) => {
     $('#msg').dispatchEvent(new Event('input'))
     window.scrollTo({ top: 0 })
   } catch (err) {
-    toast(err.message); btn.disabled = false; btn.textContent = 'Make the card'
+    toast(err.message); btn.disabled = false; btn.textContent = makeLabel()
   }
 })
 

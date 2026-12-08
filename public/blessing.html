@@ -25,8 +25,20 @@
   /* the Blessing look on an occasion page: the hymnal serif, ivory and antique gold (body.bless in app.css) */
   .bless .occ h1, .bless .occ h2 { font-family: 'Crimson Text', Georgia, serif; font-weight: 400; }
   .bless .occ .lede { font-weight: 400; font-size: 19px; line-height: 1.45; color: var(--ink); }
-  .bless .occ .prompts li { font-family: 'Crimson Text', Georgia, serif; font-style: italic; font-size: 19px; background: #FFFDF8; box-shadow: inset 0 0 0 1px var(--paper-dark); }
-  .bless .occ .prompts small { display: block; margin-top: 4px; font-style: normal; font-weight: 600; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #6E5219; }
+  /* verses: the same label and little ivory card as the picker in setup (new.html .vp-*), so the page previews the real choice */
+  .bless .occ .prompts li { font-family: inherit; font-size: inherit; line-height: inherit; background: #fff; border-radius: 16px; padding: 12px; box-shadow: inset 0 0 0 1px var(--paper-dark); display: flex; flex-direction: column; gap: 8px; }
+  .vp-label { font-weight: 700; font-size: 16px; color: var(--ink); }
+  .vp-card { display: flex; flex-direction: column; gap: 4px; background: #F6F1E7; border-radius: 6px; padding: 12px 14px; box-shadow: inset 0 0 0 1.5px rgba(140,106,36,0.45); text-align: center; }
+  .vp-verse { font-family: 'Crimson Text', Georgia, serif; font-style: italic; font-size: 19px; line-height: 1.35; color: #2E2A24; }
+  .vp-ref { font-family: 'Crimson Text', Georgia, serif; font-weight: 600; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #6E5219; }
+  .vp-ref span { white-space: nowrap; } /* never "MATTHEW / 5:4" */
+  /* 4. older readers: this page's small text up to 17px, and a darker grey */
+  .bless .occ .muted, .bless .occ .qa p, .bless .occ .steps span, .dlc-words p { font-size: 17px; font-weight: 400; line-height: 1.5; color: #4A4034 !important; }
+  /* 5. the questions: a gold plus that turns to a minus, not the browser's triangle */
+  .bless .occ .qa summary { list-style: none; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-height: 28px; }
+  .bless .occ .qa summary::-webkit-details-marker { display: none; }
+  .bless .occ .qa summary::after { content: '+'; flex: none; font-family: 'Crimson Text', Georgia, serif; font-weight: 400; font-size: 26px; line-height: 0.8; color: #8C6A24; }
+  .bless .occ .qa[open] summary::after { content: '\2212'; }
   .bless-card { background: #F6F1E7; border-radius: 6px; padding: 26px 24px 22px; text-align: center; box-shadow: inset 0 0 0 2px rgba(140,106,36,0.55), inset 0 0 0 8px #F6F1E7, inset 0 0 0 9px rgba(140,106,36,0.35), 0 14px 34px rgba(46,42,36,0.12); display: flex; flex-direction: column; align-items: center; gap: 4px; }
   .bless-card .k { font-family: 'Crimson Text', Georgia, serif; font-style: italic; color: #6E5219; font-size: 19px; }
   .bless-card .n { font-family: 'Crimson Text', Georgia, serif; font-size: 44px; line-height: 1; }
@@ -38,7 +50,9 @@
   .dlc-words a:hover { color: #6E5219; }
   /* only for visitors who came from Digital Lutheran Church: a line in DLC's own plum */
   .dlc-welcome { display: none; margin: 0; font-size: 15px; color: #5B2A54; }
-  .from-dlc .dlc-welcome { display: block; }
+  .from-dlc .dlc-welcome { display: block; } .from-dlc .eyebrow { display: none; } /* one credit line, not two, above the headline */
+  .dlc-welcome .cb { color: #6E5219; font-weight: 700; }
+  .dlc-welcome a { white-space: nowrap; }
   .dlc-welcome a { color: #5B2A54; font-weight: 700; }
 </style>
 </head>
@@ -46,9 +60,10 @@
 <header class="tnav" data-right="start"></header>
 <script type="module" src="/brand.js"></script>
 <script>if (new URLSearchParams(location.search).get('from') === 'dlc') document.body.classList.add('from-dlc')</script>
+<script type="module">const b = document.querySelector('.tnav-start'); if (b) { b.textContent = 'Start a blessing'; b.setAttribute('href', '/new?moment=blessing' + (document.body.classList.contains('from-dlc') ? '&from=dlc' : '')) }</script>
 <main class="wrap stack occ" style="gap: 22px; padding-top: 20px">
   <section class="stack" style="gap: 12px">
-    <p class="dlc-welcome">With Digital Lutheran Church &middot; <a href="https://www.digitallutheranchurch.com/pray/for/">Back to prayers</a></p>
+    <p class="dlc-welcome"><span class="cb">Churpie Blessings</span>, with Digital Lutheran Church <span style="white-space: nowrap">&middot; <a href="https://www.digitallutheranchurch.com/pray/for/">Back to prayers</a></span></p>
     <p class="eyebrow">Churpie Blessings</p>
     <h1 style="margin-top: 0">Gather blessings for someone you love.</h1>
     <p class="lede">When someone is sick, grieving, or facing something hard, the people who love them can each add a short prayer or blessing, recorded or written, from wherever they are. Churpie gathers them into one gentle video, with quiet music, that they can watch again whenever they need it.</p>
@@ -62,9 +77,9 @@
   </section>
   <section class="stack" style="gap: 10px"><h2>How it works</h2><ol class="steps"><li><strong>Start with their name</strong><span>Pick what they&rsquo;re going through, and we put a fitting verse on the front.</span></li><li><strong>Send one link</strong><span>To family, friends, a prayer group. Each person records or writes a short blessing, about a minute.</span></li><li><strong>Send it when it&rsquo;s ready</strong><span>See every message first, hide anything you&rsquo;d rather leave out, then send them the video.</span></li></ol></section>
   <section class="stack" style="gap: 10px"><h2>A verse for what they&rsquo;re going through</h2><ul class="prompts">
-    <li>I pray that you may prosper in all things and be healthy, even as your soul prospers.<small>Someone who is sick &middot; 3 John 2</small></li>
-    <li>Blessed are those who mourn, for they shall be comforted.<small>Someone who is grieving &middot; Matthew 5:4</small></li>
-    <li>Don&rsquo;t you be afraid, for I am with you.<small>Facing surgery or something frightening &middot; God&rsquo;s promise, Isaiah 41:10</small></li>
+    <li><span class="vp-label">Someone who is sick</span><span class="vp-card"><span class="vp-verse">I pray that you may prosper in all things and be healthy, even as your soul prospers.</span><span class="vp-ref"><span>3 John 2</span></span></span></li>
+    <li><span class="vp-label">Someone who is grieving</span><span class="vp-card"><span class="vp-verse">Blessed are those who mourn, for they shall be comforted.</span><span class="vp-ref"><span>Matthew 5:4</span></span></span></li>
+    <li><span class="vp-label">Facing surgery or something frightening</span><span class="vp-card"><span class="vp-verse">Don&rsquo;t you be afraid, for I am with you.</span><span class="vp-ref">God&rsquo;s promise, <span>Isaiah 41:10</span></span></span></li>
   </ul><p class="muted">From the World English Bible, the translation Digital Lutheran Church uses. Friends see a few short blessings they can read aloud if they don&rsquo;t know what to say, and their own words are always welcome.</p></section>
   <section class="stack" style="gap: 10px"><h2>Words for prayer</h2>
     <div class="dlc-words">
@@ -83,7 +98,7 @@
     <details class="qa"><summary>How long can they keep it?</summary><p>The video is theirs to save and keep. We delete our copy, and every message, 14 days after the video is made.</p></details>
   </section>
   <a class="btn primary" href="/new?moment=blessing">Start a blessing video</a>
-  <nav class="more stack" aria-label="More occasions" style="gap: 6px"><h2>More ways to use it</h2><a href="/get-well">Get well</a><a href="/memorial">In memory</a><a href="/birthday">Birthdays</a><a href="/">How churpie works</a></nav>
+  <nav class="more stack" aria-label="More occasions" style="gap: 6px"><h2>More ways to use it</h2><a href="/get-well">Get well</a><a href="/memorial">In memory</a><a href="/">Other occasions</a></nav>
 </main>
 <footer class="occ-foot"><a class="logo" href="/">churpie<b>.</b></a><span class="occ-tag">You are held in prayer.</span><span>Made by <a href="https://sherwooddigital.org" rel="noopener">Sherwood Digital</a> in Flagstaff, Arizona, who also built <a href="https://www.digitallutheranchurch.com" rel="noopener">Digital Lutheran Church</a>.</span><a href="/privacy">Privacy</a><a href="/terms">Terms</a></footer>
 <script>if (document.body.classList.contains('from-dlc')) document.querySelectorAll('a[href^="/new?moment=blessing"]').forEach((a) => { a.setAttribute('href', a.getAttribute('href') + '&from=dlc') })</script>
