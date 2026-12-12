@@ -17,7 +17,7 @@ export function bird({ size = 24, body = '#D4266A', wing = '#0B9DAA', beak = '#F
 }
 
 export function wordmark({ size = 26, hop = true } = {}) {
-  return `<span class="wordmark" style="font-size:${size}px">churpie<span class="wm-bird${hop ? ' hop' : ''}">${bird({ size: Math.round(size * 0.72) })}</span></span>`
+  return `<span class="wordmark" style="font-size:${size}px">churpie<span class="wm-bird${hop ? ' hop' : ''}"><img src="/logo.svg" alt="" width="${Math.round(size * 0.95)}" height="${Math.round(size * 0.95)}" style="display:block"></span></span>`
 }
 
 // live cards only: the ones this device made (host links) that we haven't deleted yet
