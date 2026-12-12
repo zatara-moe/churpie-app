@@ -155,7 +155,7 @@ function render(o) {
       <div class="sheet" style="grid-template-columns: repeat(${cols}, 1fr)">${stamps}</div>
       ${o.kind === 'reel' ? '<div class="play"></div>' : ''}
       ${o.postmark ? `<div class="pm">${o.postmark}</div>` : ''}
-      ${showBird ? `<div class="bird">${bird({ size: 118, card: true, legs: true })}</div>` : ''}
+      ${showBird ? `<div class="bird" style="top:-124px;right:-40px"><img src="../../public/bird-card.svg" width="200" height="112" alt="" style="display:block"></div>` : ''}
     </div>
     ${t === 'kraft' ? '' : ''}
     <div class="brand">churpie<img src="../../public/logo.svg" width="33" height="33" alt="" style="display:block"><small>${o.foot || 'CHURPIE.ME'}</small></div>

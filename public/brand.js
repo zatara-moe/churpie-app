@@ -11,6 +11,8 @@ export function icon(name, { size = 22, line = 'currentColor', tint = 'var(--tin
 
 // the chirp bird. card: holding a postcard in its beak
 export function bird({ size = 24, body = '#D4266A', wing = '#0B9DAA', beak = '#F2B33D', eye = '#1A1410', card = false, legs = false, cls = '' } = {}) {
+  // Dec 2026: the card-carrying bird is the new songbird flying with a postcard (public/bird-card.svg)
+  if (card) return `<img class="${cls}" src="/bird-card.svg" width="${Math.round(size * 1.79)}" height="${size}" alt="" style="display:block">`
   const w = Math.round(size * (card ? 1.32 : 1))
   const c = card ? `<g transform="rotate(-10 108 49)"><rect x="89" y="37" width="38" height="25" rx="2" fill="#fff" stroke="#1A1410" stroke-width="2.5"/><rect x="93" y="41" width="30" height="17" fill="none" stroke="#D4266A" stroke-width="2.5" stroke-dasharray="5 4"/><rect x="113" y="42.5" width="7" height="8" fill="#0B9DAA"/></g>` : ''
   return `<svg class="${cls}" width="${w}" height="${size}" viewBox="0 0 ${card ? 132 : 100} 100" aria-hidden="true" focusable="false" style="overflow:visible"><path d="M30 56 L7 45 L13 72 L32 66 Z" fill="${body}"/><path d="M22 58 C22 38 38 24 56 24 C72 24 82 36 82 50 C82 70 66 82 48 82 C32 82 22 72 22 58 Z" fill="${body}"/>${c}<path d="M79 42.5 L97 48.5 L79 50 Z" fill="${beak}"/><path d="M79 50 L95 51 L79 55.5 Z" fill="${beak}"/><path d="M64 57 C58 47 42 47 30 57 C36 59 38 63 34 68 C46 70 58 66 64 57 Z" fill="${wing}"/><circle cx="66" cy="42" r="4.6" fill="${eye}"/><circle cx="67.6" cy="40.4" r="1.4" fill="#fff"/>${legs ? `<path d="M44 82 L41 92 M56 81 L56 92" stroke="${eye}" stroke-width="3.2" stroke-linecap="round"/>` : ''}</svg>`
