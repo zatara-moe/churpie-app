@@ -10,6 +10,48 @@ import { FRAME_IDS } from '../public/frames.js'
 
 const app = new Hono()
 
+// ── Security headers on everything the Worker answers (public/_headers covers the static files) ─────────
+// strict-origin: other sites (fonts, Google, Turnstile) see churpie.me, never the path, so a private /h/<token> or
+// /w/<token> link can't leak through the Referer header. No frame-ancestors rule yet: the Blessing page is embedded
+// on the church's site.
+app.use('*', async (c, next) => {
+  await next()
+  const res = new Response(c.res.body, c.res) // a copy: responses from fetch() and ASSETS have read-only headers
+  res.headers.set('Referrer-Policy', 'strict-origin')
+  res.headers.set('X-Content-Type-Options', 'nosniff')
+  if (new URL(c.req.url).protocol === 'https:') res.headers.set('Strict-Transport-Security', 'max-age=31536000')
+  c.res = res
+})
+
+// ── Rate limits, per visitor, per kind of request (wrangler.toml [[ratelimits]]: LIMITER 60/min, STRICT 6/min) ──
+// STRICT: anything that sends an email or makes a card. LIMITER: adding messages, uploads, and looking up an invite
+// (so open cards can't be listed by guessing short invite ids). The reel maker and the admin page are left alone.
+// Without the bindings (local runs, or a plan without them) nothing is limited.
+function limitRule(method, path) {
+  if (method === 'POST' && (path === '/api/cards' || path === '/api/lost' || path === '/api/lost/google' || /^\/api\/cards\/[^/]+\/(email|google)$/.test(path))) return 'STRICT'
+  if (method === 'GET' && /^\/api\/cards\/[^/]+\/(public|email)$/.test(path)) return 'LIMITER'
+  if ((method === 'POST' || method === 'PUT') && (/^\/api\/cards\/[^/]+\/clips$/.test(path) || path.startsWith('/api/clips/') || /^\/api\/watch\/[^/]+\/(reply|reaction)$/.test(path) || /^\/api\/host\/[^/]+\/(photo|intro)$/.test(path))) return 'LIMITER'
+  return null
+}
+app.use('/api/*', async (c, next) => {
+  const rule = limitRule(c.req.method, c.req.path), limiter = rule && c.env[rule]
+  if (limiter) {
+    const who = c.req.header('cf-connecting-ip') || 'unknown'
+    const { success } = await limiter.limit({ key: `${rule}:${c.req.path.split('/').slice(0, 3).join('/')}:${who}` }).catch(() => ({ success: true }))
+    if (!success) return c.json({ error: 'That was a lot of tries in a row. Wait a minute, then try again.' }, 429)
+  }
+  await next()
+})
+
+// constant-time comparison for shared secrets, so response timing says nothing about how much of a guess was right
+function sameSecret(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false
+  const x = new TextEncoder().encode(a), y = new TextEncoder().encode(b)
+  let diff = x.length ^ y.length
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] || 0) ^ (y[i] || 0)
+  return diff === 0
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Helpers
 // ─────────────────────────────────────────────────────────────────────────────
@@ -90,7 +132,7 @@ function publicCard(card, clipCount) {
 function stitchAuth(c) {
   const token = c.env.STITCH_TOKEN
   const given = c.req.header('authorization')?.replace(/^Bearer\s+/i, '')
-  return token && given === token
+  return !!token && sameSecret(given, token)
 }
 
 // Admin "peek" links: a signed, short-lived pass that lets an admin look at a board or a reel without it
@@ -816,7 +858,7 @@ app.get('/api/clips/:clipId/stream', async (c) => {
   if (!clip || !clip.storage_key) return c.notFound()
   const edit = c.req.query('edit')
   const host = c.req.query('host')
-  let allowed = clip.edit_token === edit
+  let allowed = !!clip.edit_token && sameSecret(edit, clip.edit_token)
   if (!allowed && host) {
     const card = await getCard(c.env.DB, 'host_token', host)
     allowed = card && card.id === clip.card_id

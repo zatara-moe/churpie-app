@@ -1,0 +1,17 @@
+# churpie · checks on every push and pull request: every script parses, copies of shared code match, names, covers.
+# Installs only Hono. With branch protection on main (docs/RUNBOOK.md), nothing reaches the live site until these pass.
+name: checks
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --omit=dev   # Hono only, for the server test
+      - run: npm test

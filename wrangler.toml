@@ -50,3 +50,19 @@ bucket_name = "churpie-clips"
 # Every minute: if a reel is waiting, wake the reel maker (see STITCHER_URL). No reel waiting = nothing happens.
 [triggers]
 crons = ["17 9 * * *", "* * * * *"]
+
+# Rate limits, per visitor (src/index.js limitRule). Needs Wrangler 4.36 or later (the lockfile has 4.157).
+# If a deploy ever fails on these two blocks, delete them: the site then runs without limits, exactly as before.
+[[ratelimits]]
+name = "LIMITER"     # adding messages, uploads, looking up an invite
+namespace_id = "2601"
+  [ratelimits.simple]
+  limit = 60
+  period = 60
+
+[[ratelimits]]
+name = "STRICT"      # making a card, and anything that sends an email
+namespace_id = "2602"
+  [ratelimits.simple]
+  limit = 6
+  period = 60

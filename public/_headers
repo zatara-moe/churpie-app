@@ -1,0 +1,6 @@
+# Security headers for the static files (the Worker adds the same to everything it answers, in src/index.js).
+# strict-origin: other sites see churpie.me, never the page's path, so private links can't leak through Referer.
+/*
+  Referrer-Policy: strict-origin
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000
