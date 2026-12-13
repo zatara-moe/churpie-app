@@ -23,6 +23,46 @@
 <style>
   .live { position: sticky; top: 62px; z-index: 5; background: var(--paper); padding: 10px 0 12px; margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
   .live .cap { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  /* the card so far: the real cover and one real message in its frame, side by side, the same size as each other */
+  .duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; max-width: 500px; margin: 0 auto; }
+  .duo figure { margin: 0; }
+  .duo figcaption { text-align: center; font-size: 12px; font-weight: 700; color: var(--ink-faded); margin-top: 6px; line-height: 1.3; }
+  .duo .cov, .duo .fc { border-radius: 10px; box-shadow: 0 2px 0 rgba(0,0,0,0.04), 0 14px 30px rgba(26,20,16,0.16); }
+  .cov { position: relative; aspect-ratio: 9 / 16; overflow: hidden; background: #1A1410; }
+  .cov iframe { position: absolute; left: 0; top: 0; width: 720px; height: 1280px; border: 0; transform-origin: 0 0; pointer-events: none; }
+  @media (max-width: 959px) { .duo { max-width: 260px; gap: 10px; } .duo figcaption { font-size: 11px; } }
+  /* one voice for the builder: serif headline per step, one selected style (the pink ring), the form slides between steps */
+  main.wrap form > h1 { font-family: 'DM Serif Display', Georgia, serif; font-weight: 400; letter-spacing: 0; line-height: 1.05; }
+  main.wrap .choice[aria-pressed=true] { border-color: var(--pink); box-shadow: inset 0 0 0 1px var(--pink), 0 0 0 4px rgba(212,38,106,.12); background: #fff; }
+  .in-r { animation: fin-r .28s cubic-bezier(.2,.8,.2,1); } .in-l { animation: fin-l .28s cubic-bezier(.2,.8,.2,1); }
+  @keyframes fin-r { from { opacity: 0; transform: translateX(24px); } } @keyframes fin-l { from { opacity: 0; transform: translateX(-24px); } }
+  .occs:not(.all) .occ-extra:not([aria-pressed=true]) { display: none; }
+  .occ-more { align-self: flex-start; width: auto; min-height: 44px; padding: 0; color: var(--pink-deep); } #moments.folded + .occ-more { display: none; }
+  .done-card { width: 112px; margin: 0 auto 10px; transform: rotate(-3deg); } .done-card .fc { border-radius: 8px; box-shadow: 0 14px 30px rgba(26,20,16,.18); }
+  /* the seal: the card goes into its envelope, the wax presses on, the stamp lands, "For Rosa" writes itself. Tap skips. */
+  .seal-ov { position: fixed; inset: 0; z-index: 200; background: rgba(245,240,232,.97); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; cursor: pointer; animation: fade-in .2s; }
+  @keyframes fade-in { from { opacity: 0; } }
+  .seal-ov.out { opacity: 0; transition: opacity .3s; }
+  .sv { position: relative; width: 280px; height: 360px; perspective: 900px; }
+  .sv > * { position: absolute; }
+  .sv .bk { left: 0; right: 0; bottom: 0; height: 210px; border-radius: 8px; z-index: 1; background: repeating-linear-gradient(135deg, #D4266A 0 12px, #F3EBDD 12px 20px, #0B9DAA 20px 32px, #F3EBDD 32px 40px); box-shadow: 0 18px 34px rgba(26,20,16,.22); }
+  .sv .bk::after { content: ''; position: absolute; inset: 7px; background: #F3EBDD; border-radius: 4px; }
+  .sv .cd { left: 80px; top: -30px; width: 120px; z-index: 2; animation: sv-drop .6s cubic-bezier(.4,0,.3,1.3) .25s forwards, sv-hide 0s 1.25s forwards; }
+  .sv .cd .fc { border-radius: 6px; box-shadow: 0 8px 18px rgba(26,20,16,.2); }
+  .sv .fr { left: 7px; right: 7px; bottom: 7px; height: 196px; z-index: 3; background: #F7F0E4; clip-path: polygon(0 30%, 50% 58%, 100% 30%, 100% 100%, 0 100%); border-radius: 4px; }
+  .sv .fl { left: 0; right: 0; top: 150px; height: 112px; z-index: 0; background: #EBE1CF; clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: top; transform: rotateX(180deg); animation: sv-flap .5s cubic-bezier(.5,0,.3,1) 1s forwards; }
+  .sv .wax { left: 112px; top: 232px; width: 56px; height: 56px; border-radius: 50%; z-index: 5; background: radial-gradient(circle at 38% 34%, #EE6A9C, #C21E5C 65%, #8E1443); box-shadow: inset 0 0 0 5px rgba(142,20,67,.5), 0 3px 8px rgba(0,0,0,.25); opacity: 0; transform: scale(1.6); animation: sv-press .45s cubic-bezier(.2,.8,.3,1) 1.5s forwards; }
+  .sv .stp { right: 20px; top: 268px; width: 54px; height: 64px; z-index: 5; background: #F4C0D1; box-shadow: 0 0 0 4px #fff, 0 3px 8px rgba(0,0,0,.2); display: grid; place-items: center; font: 400 20px 'DM Serif Display', Georgia, serif; color: #6E1036; opacity: 0; transform: scale(2) rotate(-18deg); animation: sv-slap .3s cubic-bezier(.2,.8,.3,1.3) 1.85s forwards; }
+  .sv .adr { left: 26px; bottom: 24px; z-index: 5; font: 700 32px/1 'Caveat', cursive; color: #2B2116; clip-path: inset(0 100% 0 0); animation: sv-write .8s steps(12) 2.1s forwards; }
+  .seal-ov p { margin: 0; font: 700 28px/1.2 'Caveat', cursive; color: var(--ink); opacity: 0; animation: cap-in .4s 2.4s forwards; } @keyframes cap-in { to { opacity: 1; } }
+  .seal-ov small { font-size: 13px; color: var(--ink-faded); }
+  @keyframes sv-drop { 70% { transform: translateY(180px); } 85% { transform: translateY(166px); } 100% { transform: translateY(170px); } }
+  @keyframes sv-hide { to { opacity: 0; } }
+  @keyframes sv-flap { 0%, 49% { z-index: 0; } 50%, 100% { z-index: 4; } 100% { transform: rotateX(0); } }
+  @keyframes sv-press { 50% { opacity: 1; transform: scale(1.18, .84); } 75% { transform: scale(.95, 1.05); } 100% { opacity: 1; transform: scale(1); } }
+  @keyframes sv-slap { 60% { opacity: 1; transform: scale(.92) rotate(9deg); } 100% { opacity: 1; transform: scale(1) rotate(6deg); } }
+  @keyframes sv-write { to { clip-path: inset(0 0 0 0); } }
+  @media (prefers-reduced-motion: reduce) { .in-r, .in-l { animation: none; } }
   .live .cap span { font-size: 12px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-ghost); }
   .hbday { display: flex; gap: 12px; align-items: flex-start; background: #fff; border: 2px dashed #C8102E; border-radius: 16px; padding: 12px 14px; cursor: pointer; font-size: 15px; line-height: 1.35; }
   .hbday input { width: 22px; height: 22px; margin-top: 1px; accent-color: #C8102E; flex: none; }
@@ -65,7 +105,6 @@
     .live { grid-column: 1; grid-row: 1 / span 4; position: sticky; top: 100px; margin: 0; padding: 8px 0 0; background: transparent; }
     .live .pv { box-shadow: 0 2px 0 rgba(0,0,0,0.04), 0 24px 48px rgba(26,20,16,0.16); }
     main.wrap > form { grid-column: 2; grid-row: 1; }
-    main.wrap > #step3 { grid-column: 1 / -1; } /* the cover step brings its own preview, so it gets the full width */
     main.wrap > #checkEmail { grid-column: 2; grid-row: 1; }
     #done { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px 40px; align-items: start; }
     #done.hidden { display: none; }
@@ -90,7 +129,7 @@
   .vp-ref { font-family: 'Crimson Text', Georgia, serif; font-weight: 600; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #6E5219; }
   .verse-picks .choice[aria-pressed="true"] { border-color: var(--pink); box-shadow: 0 0 0 2px var(--pink); }
   .verse-picks.folded .choice:not([aria-pressed=true]) { display: none; } /* the verse the church page already chose; "Show other verses" opens the rest */
-  body.bless #back3 { width: auto; flex: 0 0 auto; } body.bless #makeBtn { flex: 1; min-width: 0; } /* room for the longer Blessing button on one line */
+  body.bless #back4 { width: auto; flex: 0 0 auto; } body.bless #makeBtn { flex: 1; min-width: 0; } /* room for the longer Blessing button on one line */
   @media (max-width: 959px) { body.bless .live { position: static; } } /* on a phone, a pinned preview takes 40% of the screen; worst with large text */
   .dlc-line { margin: 0 0 10px; font-size: 15px; line-height: 1.45; color: #5B2A54; } .dlc-line a { color: #5B2A54; font-weight: 600; white-space: nowrap; } .dlc-line small { display: block; font-size: 13px; color: var(--ink-soft, #6b6259); }
   .occ-ic { width: 36px; height: 36px; border-radius: 10px; background: var(--paper); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
@@ -105,13 +144,16 @@
 </style>
 </head>
 <body>
-<header class="tnav" data-middle='<span class="wide">New card · </span><span id="stepLabel">Step 1 of 3</span>' data-right="cards"></header>
+<header class="tnav" data-middle='<span class="wide">New card · </span><span id="stepLabel">Step 1 of 4</span>' data-right="cards"></header>
 <script type="module" src="/brand.js"></script>
 <main class="wrap stack" style="padding-bottom: 32px; padding-top: 16px">
 
   <div class="live" id="live">
-    <div class="cap"><span>your card so far</span><div class="steps" style="width: 120px" aria-hidden="true"><span class="on" id="s1"></span><span id="s2"></span><span id="s3"></span></div></div>
-    <div id="pv"></div>
+    <div class="cap"><span>your card so far</span><div class="steps" style="width: 150px" aria-hidden="true"><span class="on" id="s1"></span><span id="s2"></span><span id="s3"></span><span id="s4"></span></div></div>
+    <div class="duo">
+      <figure><div class="cov" id="pvCover"><iframe title="Preview of the cover" tabindex="-1" sandbox="allow-scripts allow-same-origin"></iframe></div><figcaption>The cover</figcaption></figure>
+      <figure><div id="pvMsg"></div><figcaption id="pvMsgCap">Every message</figcaption></figure>
+    </div>
   </div>
 
   <!-- step 1: who and what -->
@@ -158,17 +200,25 @@
     </details>
     <div class="row">
       <button class="btn outline" type="button" id="back2">Back</button>
-      <button class="btn primary" type="submit">Next: the cover</button>
+      <button class="btn primary" type="submit">Next: the look</button>
     </div>
   </form>
 
   <!-- step 3: the card -->
   <form id="step3" class="stack card hidden" autocomplete="off">
-    <h1 id="coverH">Make the cover</h1>
-    <p class="muted" id="coverSub">It's the first thing they see when they press play. Pick a look and a song. You can change both later.</p>
+    <h1 id="coverH">Pick the look</h1>
+    <p class="muted" id="coverSub">One tap sets the frame around every message and a cover to match. You can change it later.</p>
     <button type="button" class="btn outline hidden" id="lookToggle" style="align-self: flex-start; width: auto">Change the look or song</button>
     <div id="themes"></div>
-    <h2 style="margin-top: 8px" id="sendH">Where should we send your card?</h2>
+    <div class="row">
+      <button class="btn outline" type="button" id="back3">Back</button>
+      <button class="btn primary" type="submit">Next: send it</button>
+    </div>
+  </form>
+
+  <!-- step 4: where to send it, and the last day -->
+  <form id="step4" class="stack card hidden" autocomplete="off">
+    <h1 id="sendH">Where should we send your card?</h1>
     <div id="googleBox" class="stack hidden" style="gap: 8px; align-items: center">
       <div id="googleBtn" style="min-height: 44px"></div>
       <p class="muted" style="margin: 0; font-size: 14px">One tap, and your card opens right away.</p>
@@ -191,7 +241,7 @@
       <p class="ghost" id="whenNote" style="margin: 0">You can close it yourself any time by making the reel.</p>
     </div>
     <div class="row">
-      <button class="btn outline" type="button" id="back3">Back</button>
+      <button class="btn outline" type="button" id="back4">Back</button>
       <button class="btn primary" type="submit" id="makeBtn">Make the card</button>
     </div>
   </form>
@@ -274,11 +324,13 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script type="module">
 import { api, $, $$, toast, share, escapeHtml, firstName, verb, rememberBoard, botCheck, googleButton } from '/app.js'
-import { cardPreview } from '/people.js'
+import { framedMessage, framedAsk, DEFAULT_FRAME, HOLIDAY_BIRTHDAY_FRAME } from '/framedcard.js'
+import { frameById } from '/frames.js'
 import { mountDesigner } from '/designer.js'
-import { HOLIDAY_BIRTHDAY, PRESETS, VERSES, GIFT_LINES, verseCredit } from '/cover.js'
+import { HOLIDAY_BIRTHDAY, PRESETS, VERSES, GIFT_LINES, verseCredit, coverHtml } from '/cover.js'
 import { icon } from '/brand.js'
 
+let curStep = 1 // the builder step showing (1 to 4)
 const state = { moment: 'birthday', tone: null, vibe: 'postcard', song: null, headline: '', design: null, frame: null, holiday: false }
 
 // catches the usual slips (gmial.com, yahoo.con) before an email bounces
@@ -299,12 +351,12 @@ function suggestEmail(e) {
 }
 const { moments, vibes, moods, songs, headlineMax, email: emailOn, google, keepDays } = await api('/api/catalog')
 // with email on, the email is required: it's where the board link and the finished reel go
-if (emailOn) $('#step3 [name=hostEmail]').required = true
+if (emailOn) $('#step4 [name=hostEmail]').required = true
 else { $('#emailLabel').textContent = 'Making this for a business? Your work email (optional)'; $('#emailNote').classList.add('hidden') }
 
 // "Continue with Google": one tap instead of typing an email and waiting for it
 let googleCredential = null
-const emailInput = $('#step3 [name=hostEmail]')
+const emailInput = $('#step4 [name=hostEmail]')
 if (google && emailOn) {
   $('#googleBox').classList.remove('hidden')
   const gsi = document.createElement('script')
@@ -380,8 +432,37 @@ function current() {
     verse: state.verse,
   }
 }
-function paint() { $('#pv').innerHTML = cardPreview(current()) }
-document.addEventListener('input', paint)
+// the frame follows the occasion until the host picks one themselves (in the design panel)
+function fitFrame() { if (!state.frameTouched) state.frame = state.holiday ? HOLIDAY_BIRTHDAY_FRAME : (DEFAULT_FRAME[state.moment] ?? null) }
+let coverTimer = null, shownFrame, person = 0
+function drawMsg() {
+  const changed = shownFrame !== state.frame; shownFrame = state.frame
+  const f = frameById(state.frame)
+  if (curStep === 2) {
+    // on the question step, the second card is what every guest sees before they record
+    const c = current(), tone = TONES.find((t) => t[0] === state.tone)
+    $('#pvMsg').innerHTML = framedAsk({ frame: state.frame, prompt: c.prompt, host: c.host, tone: tone ? tone[2] : '', secs: $('#step2 [name=thirty]')?.checked ? 30 : 15 })
+    $('#pvMsgCap').textContent = 'What everyone sees before they record'
+  } else {
+    $('#pvMsg').innerHTML = framedMessage({ frame: state.frame, person })
+    $('#pvMsgCap').textContent = f ? `Every message, in the ${f.label.toLowerCase()} frame` : 'Every message, full screen'
+  }
+  if (changed) $('#pvMsg .fc')?.classList.add('fc-swap')
+}
+// typing: the cover shows the finished frame with the new words, instead of starting its animation over on every key
+function paint({ typing = false } = {}) {
+  fitFrame(); drawMsg()
+  clearTimeout(coverTimer)
+  coverTimer = setTimeout(() => {
+    const c = current(), ifr = $('#pvCover iframe')
+    ifr.onload = typing ? () => { try { ifr.contentDocument.getAnimations().forEach((a) => { try { a.finish() } catch {} }) } catch {} } : null
+    ifr.srcdoc = coverHtml({ ...c, first: c.first || 'their name', n: null, design: state.design || null, headline: state.headline, frameSrc: state.frame ? `/frames/${state.frame}.webp` : null })
+  }, typing ? 450 : 150)
+}
+new ResizeObserver(() => { const w = $('#pvCover').clientWidth; $('#pvCover iframe').style.transform = `scale(${w / 720})` }).observe($('#pvCover'))
+// the message side plays through a few people, the way the reel will
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => { const typing = document.activeElement?.matches?.('input, textarea'); if (!document.hidden && !typing && curStep !== 2 && !$('#live').classList.contains('hidden')) { person++; drawMsg() } }, 5000)
+document.addEventListener('input', () => paint({ typing: true }))
 
 function choiceButtons(root, items, key, render, cls = 'choice') {
   root.innerHTML = items.map((it) => `<button type="button" class="${cls}" data-id="${it.id}" aria-pressed="${state[key] === it.id}">${render(it)}</button>`).join('')
@@ -394,6 +475,11 @@ function choiceButtons(root, items, key, render, cls = 'choice') {
   })
 }
 choiceButtons($('#moments'), moments, 'moment', (m) => `<span class="occ-ic">${icon(m.icon || 'gift', { size: 26 })}</span><span>${escapeHtml(m.label)}</span>`)
+// the eight most used first; the rest one tap away (a picked one always shows)
+const TOP_OCC = ['birthday', 'holiday', 'getwell', 'thankyou', 'congrats', 'anniversary', 'retirement', 'memory']
+$$('#moments .choice').forEach((b) => { if (!TOP_OCC.includes(b.dataset.id)) b.classList.add('occ-extra') })
+$('#moments').insertAdjacentHTML('afterend', `<button type="button" class="btn quiet occ-more" id="occMore">More occasions (${moments.length - TOP_OCC.length})</button>`)
+$('#occMore').onclick = () => { $('#moments').classList.add('all'); $('#occMore').remove() }
 // the question a moment asks, with their name in it (every {name}, not just the first "them")
 const ask = (m, name) => (m?.prompt || '').replaceAll('{name}', name || 'them')
 let autoPrompt = ''
@@ -474,16 +560,16 @@ function fitCopy() {
   if (thirty && !thirty.dataset.wired) { thirty.dataset.wired = '1'; thirty.addEventListener('change', () => { thirty.dataset.touched = '1' }) }
   if (b && $('#emailBox')) showEmail(true)
   if (!$('#emailNote').dataset.warned) $('#emailNote').textContent = `We'll email you a link to open your card, and the finished ${reelWord()} later. No newsletter.`
-  if (!$('#step3 [name=deadlineAt]')?.value) $('#whenNote').textContent = `You can close it yourself any time by making the ${reelWord()}.`
+  if (!$('#step4 [name=deadlineAt]')?.value) $('#whenNote').textContent = `You can close it yourself any time by making the ${reelWord()}.`
 }
 // step 3: the cover designer (public/designer.js), the same moving cover the reel opens with
 let designer = null
 function renderThemes() {
   if (state.moment === 'blessing' && state.design) state.design = { ...state.design, verse: state.verse, gift: state.gift } // the cover preview shows their verse
   if (fromDlc && state.moment === 'blessing' && !$('#lookToggle').dataset.open) {
-    $('#coverH').textContent = 'Last step'
+    $('#coverH').textContent = 'The look'
     $('#lookToggle').classList.remove('hidden'); $('#themes').classList.add('hidden')
-    $('#lookToggle').onclick = () => { $('#lookToggle').dataset.open = '1'; $('#lookToggle').classList.add('hidden'); $('#themes').classList.remove('hidden'); $('#coverH').textContent = 'Make the cover'; renderThemes() }
+    $('#lookToggle').onclick = () => { $('#lookToggle').dataset.open = '1'; $('#lookToggle').classList.add('hidden'); $('#themes').classList.remove('hidden'); $('#coverH').textContent = 'Pick the look'; renderThemes() }
   }
   const name = firstName($('#step1 [name=recipientName]').value)
   const bl = state.moment === 'blessing'
@@ -495,9 +581,9 @@ function renderThemes() {
   if (!$('#when').dataset.touched) $(`#when [data-days="${bl ? '7' : ''}"]`).click()
   $('#coverSub').textContent = state.moment === 'blessing'
     ? `We've picked a gentle look and a quiet song for ${name || 'them'}. You can keep it just as it is, or change it.`
-    : `It's the first thing ${name || 'they'} ${name ? verb(name, 'sees', 'see') : 'see'} when they press play. Pick a look and a song. You can change both later.`
+    : `One tap sets the frame around every message and a cover to match, the first thing ${name || 'they'} ${name ? verb(name, 'sees', 'see') : 'see'}. You can change it later.`
   const data = () => ({ ...current(), first: firstName($('#step1 [name=recipientName]').value) || 'them', n: null })
-  if (!designer) designer = mountDesigner($('#themes'), { catalog: { vibes, moods, songs, headlineMax }, value: state, data, onChange: paint })
+  if (!designer) designer = mountDesigner($('#themes'), { catalog: { vibes, moods, songs, headlineMax }, value: state, data, onChange: () => paint(), stage: false })
   else designer.refresh()
 }
 function markTheme() {}
@@ -505,9 +591,12 @@ $('#rules').innerHTML = RULES.map((r) => `<label class="check"><input type="chec
 paint()
 
 function go(n) {
-  ;[1, 2, 3].forEach((i) => { $(`#step${i}`).classList.toggle('hidden', i !== n); $(`#s${i}`).classList.toggle('on', i <= n) })
-  $('#stepLabel').textContent = `Step ${n} of 3`
-  $('#live').classList.toggle('hidden', n === 3)
+  const back = n < curStep; curStep = n
+  ;[1, 2, 3, 4].forEach((i) => { $(`#step${i}`).classList.toggle('hidden', i !== n); $(`#s${i}`).classList.toggle('on', i <= n) })
+  $('#stepLabel').textContent = `Step ${n} of 4`
+  // the preview stays put; only the form moves (forward slides in from the right, back from the left)
+  const form = $(`#step${n}`); form.classList.remove('in-l', 'in-r'); void form.offsetWidth; form.classList.add(back ? 'in-l' : 'in-r')
+  paint()
   if (fromDlc) $(`#step${n}`).prepend($('#dlcLine')) // the church line stays on top of whichever step is showing
   if (n === 3) renderThemes()
   else designer?.stop()
@@ -532,7 +621,7 @@ function renderIdeas() {
   const all = [...new Set([...(forTone ? [forTone] : []), m.prompt, ...(m.ideas || [])])]
   $('#promptIdeas').innerHTML = all.map((q) => ask({ prompt: q }, name)).filter((q) => q !== ta.value).map((q) => `<button type="button" class="idea" data-p="${escapeHtml(q)}">${escapeHtml(q)}</button>`).join('')
 }
-$('#tones').addEventListener('click', renderIdeas)
+$('#tones').addEventListener('click', () => { renderIdeas(); drawMsg() })
 // a Blessing card: the verse on the front and the first words, both from short, checked lists (public/cover.js)
 state.verse = state.verse || 'blessing'; state.gift = state.gift || 'gathered'
 choiceButtons($('#verses'), Object.entries(VERSES).map(([id, v]) => ({ id, ...v })), 'verse', (v) => `<span class="vp-label">${escapeHtml(v.label)}</span><span class="vp-card"><span class="vp-verse">${escapeHtml(v.lines.join(' '))}</span><span class="vp-ref">${escapeHtml(verseCredit(v))}</span></span>`)
@@ -550,6 +639,8 @@ $('#promptIdeas').addEventListener('click', (e) => {
 $('#back2').onclick = () => go(1)
 $('#step2').addEventListener('submit', (e) => { e.preventDefault(); go(3) })
 $('#back3').onclick = () => go(2)
+$('#step3').addEventListener('submit', (e) => { e.preventDefault(); go(4) })
+$('#back4').onclick = () => go(3)
 // last day: plain choices; "Pick a day" opens the phone's own date picker
 $('#when').addEventListener('click', (e) => {
   const b = e.target.closest('.choice'); if (!b) return
@@ -595,7 +686,7 @@ function showDlcBack(first) {
 function showCheckEmail(res, first) {
   showDlcBack(first)
   // the board link only travels by email; opening it confirms the address and opens the card
-  ;[1, 2, 3].forEach((i) => $(`#step${i}`).classList.add('hidden'))
+  ;[1, 2, 3, 4].forEach((i) => $(`#step${i}`).classList.add('hidden'))
   $('#live').classList.add('hidden'); $('#stepLabel').textContent = 'Check your email'
   $('#checkEmail').classList.remove('hidden')
   $('#checkTo').textContent = res.email
@@ -658,17 +749,30 @@ function showCheckEmail(res, first) {
 }
 
 // ── make it, then the share moment ───────────────────────────────────────────
-$('#step3').addEventListener('submit', async (e) => {
+// the card is sealed in its envelope before the share screen: about three seconds, and a tap skips it
+function sealMoment(first) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve()
+  return new Promise((done) => {
+    document.body.insertAdjacentHTML('beforeend', `<div class="seal-ov" id="sealOv" role="status" aria-label="Sealing ${escapeHtml(first)}'s card">
+      <div class="sv"><div class="fl"></div><div class="bk"></div><div class="cd">${framedMessage({ frame: state.frame, person: 0 })}</div><div class="fr"></div>
+        <div class="wax"></div><div class="stp">1¢</div><div class="adr">For ${escapeHtml(first)}</div></div>
+      <p>Sealed. Now let's get everyone in.</p><small>Tap to skip</small></div>`)
+    const ov = $('#sealOv'); let gone = false
+    const end = () => { if (gone) return; gone = true; ov.classList.add('out'); setTimeout(() => { ov.remove(); done() }, 300) }
+    ov.onclick = end; setTimeout(end, 3300)
+  })
+}
+$('#step4').addEventListener('submit', async (e) => {
   e.preventDefault()
   if (emailOn && !googleCredential && $('#emailBox').classList.contains('hidden')) { toast('Tap Continue with Google, or use your email.'); $('#googleBox').scrollIntoView({ block: 'center' }); return }
-  const f1 = new FormData($('#step1')), f2 = new FormData($('#step2')), f3 = new FormData($('#step3'))
+  const f1 = new FormData($('#step1')), f2 = new FormData($('#step2')), f3 = new FormData($('#step4'))
   const typed = f3.get('hostEmail'), better = emailOn && !googleCredential && suggestEmail(typed)
   if (better && $('#emailNote').dataset.warned !== typed) {
     // ask once; pressing Make the card again keeps what they typed
     $('#emailNote').dataset.warned = typed
     $('#emailNote').classList.remove('hidden')
     $('#emailNote').innerHTML = `Did you mean <a href="#" id="useBetter"><b>${escapeHtml(better)}</b></a>? Tap it to fix, or press ${makeLabel()} again to keep yours.`
-    $('#useBetter').onclick = (ev) => { ev.preventDefault(); $('#step3 [name=hostEmail]').value = better; $('#emailNote').textContent = `Fixed. Press ${makeLabel()}.` }
+    $('#useBetter').onclick = (ev) => { ev.preventDefault(); $('#step4 [name=hostEmail]').value = better; $('#emailNote').textContent = `Fixed. Press ${makeLabel()}.` }
     return
   }
   const btn = $('#makeBtn'); btn.disabled = true; btn.textContent = 'Making it...'
@@ -726,8 +830,11 @@ $('#step3').addEventListener('submit', async (e) => {
     $('#copyHost').onclick = async () => { await navigator.clipboard.writeText(res.links.host); toast('Card link copied. Keep it somewhere safe.') }
     rememberBoard({ url: res.links.host, name: f1.get('recipientName'), n: 0, max: null, status: 'open', moment: state.moment })
     }
-    ;[1, 2, 3].forEach((i) => $(`#step${i}`).classList.add('hidden'))
+    ;[1, 2, 3, 4].forEach((i) => $(`#step${i}`).classList.add('hidden'))
+    await sealMoment(first)
     $('#live').classList.add('hidden')
+    $('.done-hero .done-card')?.remove()
+    $('.done-hero').insertAdjacentHTML('afterbegin', `<div class="done-card" aria-hidden="true">${framedMessage({ frame: state.frame, person: 0 })}</div>`)
     $('#done').classList.remove('hidden'); $('#stepLabel').textContent = 'Done'
     $('#msg').dispatchEvent(new Event('input'))
     window.scrollTo({ top: 0 })

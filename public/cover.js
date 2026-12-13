@@ -330,7 +330,8 @@ function driftHtml(kind, colors, rand, calm) {
 
 // d: { theme, first, headline?, moment, host, n, prompt, photo? (image URL or data: URL), next? (the reel's first frame),
 //      preview? (true on the host's board: holds on beat 1 and never lifts away) }
-export function coverHtml(d) {
+export function coverHtml(d) { return inFrame(coverPage(d), d, 540) }
+function coverPage(d) {
   const L = lookFor(d)
   const memory = d.moment === 'memory'
   const calm = !!L.calm || QUIET.has(d.moment)
@@ -426,6 +427,17 @@ export const VERSES = {
   strength: { label: 'A hard season', lines: ['God is our refuge and strength,', 'a very present help in trouble.'], ref: 'Psalm 46:1' },
   peace: { label: 'Peace in a hard time', lines: ['Peace I leave with you.', 'My peace I give to you.'], ref: 'John 14:27', by: 'Jesus' },
 }
+// The Churpie card standard: with a frame picked (d.frameSrc, a URL or a data: URL of the frame art), the cover and the
+// ending sit inside the same window as every message, so the whole reel is one card. The words move in from the edges,
+// and long names shrink to the window instead of the full screen.
+function inFrame(html, d, fit) {
+  if (!d.frameSrc) return html
+  const art = `<img src="${String(d.frameSrc).replace(/"/g, '')}" alt="" style="position:absolute;left:0;top:0;width:720px;height:1280px;z-index:60;pointer-events:none">`
+  return html
+    .replace('</head>', '<style>.content{padding-left:96px!important;padding-right:96px!important;padding-top:230px!important;padding-bottom:210px!important}</style></head>')
+    .replace(/n\.scrollWidth>6[12]\d/g, `n.scrollWidth>${fit}`)
+    .replace(/<\/body><\/html>\s*$/, `${art}</body></html>`)
+}
 export const verseCredit = (v) => (v.by ? `${v.by}, ${v.ref}` : v.ref)
 // The first words after the cover, picked by the host. The default says plainly what this is.
 export const GIFT_LINES = {
@@ -433,7 +445,8 @@ export const GIFT_LINES = {
   surrounded: 'You are surrounded by prayer.',
   holding: 'We are holding you in prayer.',
 }
-export function endHtml(d) {
+export function endHtml(d) { return inFrame(endPage(d), d, 540) }
+function endPage(d) {
   const L = lookFor(d)
   const memory = d.moment === 'memory' || (!d.design && d.theme === 'pressedflower')
   const blessing = d.moment === 'blessing' && !memory

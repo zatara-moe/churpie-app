@@ -5,6 +5,7 @@
 import { coverHtml, LOOK_SWATCH, HEADLINES, PRESETS, DESIGN_OPTIONS as O, cleanDesign } from '/cover.js'
 import { escapeHtml as esc } from '/app.js'
 import { FRAMES } from '/frames.js'
+import { framedMessage, FRAME_LOOK } from '/framedcard.js'
 
 // keep in step with src/catalog.js looksFor / songsFor and stitcher/stitch.js pickMusic
 export function looksFor(vibes, moment) {
@@ -46,6 +47,14 @@ const CSS = `
 }
 .dz-replay { border: 0; background: transparent; color: var(--pink-deep, #B01E58); font: 700 14px 'DM Sans', sans-serif; cursor: pointer; min-height: 36px; padding: 0 10px; }
 .dz-side { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.dz.nostage { grid-template-columns: minmax(0, 1fr) !important; } .dz.nostage .dz-stage { display: none; }
+.dz-fine { border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 1.5px rgba(26,20,16,.1); padding: 0 14px; }
+.dz-fine summary { cursor: pointer; list-style: none; min-height: 48px; display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.dz-fine summary::-webkit-details-marker { display: none; }
+.dz-fine summary::after { content: '+'; margin-left: auto; font-size: 20px; color: var(--pink, #D4266A); }
+.dz-fine[open] summary::after { content: '−'; }
+.dz-fine summary small { font-weight: 600; color: var(--ink-ghost, #8A8076); font-size: 13px; }
+.dz-finein { display: flex; flex-direction: column; gap: 18px; padding: 4px 0 16px; }
 .dz-h { font-size: 12px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-ghost, #8A8076); margin: 0 0 8px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .dz-h small { text-transform: none; letter-spacing: 0; font-weight: 600; }
 .dz-h button { border: 0; background: none; color: var(--pink-deep, #B01E58); font: 700 13px 'DM Sans', sans-serif; letter-spacing: 0; text-transform: none; cursor: pointer; padding: 0; }
@@ -55,17 +64,17 @@ const CSS = `
 .dz-look .sw { width: 60px; height: 60px; border-radius: 50%; position: relative; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,0.12); transition: transform .15s; display: block; }
 .dz-look .sw i { position: absolute; left: 0; right: 0; bottom: 0; height: 38%; }
 .dz-look .sw b { position: absolute; left: 0; right: 0; top: 14px; text-align: center; font: 400 22px 'DM Serif Display', serif; }
-.dz-look[aria-checked=true] .sw { box-shadow: 0 0 0 3px var(--paper, #F5F0E8), 0 0 0 6px var(--ink, #1A1410); transform: scale(1.04); }
+.dz-look[aria-checked=true] .sw { box-shadow: 0 0 0 3px var(--paper, #F5F0E8), 0 0 0 6px var(--pink, #D4266A); transform: scale(1.04); }
 .dz-look span:last-child { max-width: 76px; text-align: center; line-height: 1.2; } /* full names ("Kraft parcel"), on two lines if needed */
 .dz-tools { display: flex; flex-wrap: wrap; gap: 2px 6px; border-bottom: 1.5px solid var(--line, #E3DACB); margin-bottom: 10px; }
 .dz-tools::-webkit-scrollbar { display: none; }
 .dz-tool { flex: none; border: 0; background: none; padding: 10px 10px 9px; font: 700 14px 'DM Sans', sans-serif; color: var(--ink-faded, #6B6158); cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1.5px; }
 .dz-tool[aria-selected=true] { color: var(--ink, #1A1410); border-color: var(--pink, #D4266A); }
 .dz-chip { flex: none; border: 2px solid var(--line, #E3DACB); background: #fff; border-radius: 999px; min-height: 42px; padding: 0 15px; font: 700 14px 'DM Sans', sans-serif; color: var(--ink, #1A1410); cursor: pointer; white-space: nowrap; }
-.dz-chip[aria-pressed=true] { background: var(--ink, #1A1410); border-color: var(--ink, #1A1410); color: #fff; }
+.dz-chip[aria-pressed=true] { background: #FCE7EF; border-color: var(--pink, #D4266A); color: var(--ink, #1A1410); box-shadow: inset 0 0 0 1px var(--pink, #D4266A); }
 .dz-chip.font { font-size: 20px; font-weight: 400; min-height: 46px; }
 .dz-dot { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 0; cursor: pointer; box-shadow: 0 0 0 1px rgba(0,0,0,0.12); }
-.dz-dot[aria-pressed=true] { box-shadow: 0 0 0 3px var(--paper, #F5F0E8), 0 0 0 6px var(--ink, #1A1410); }
+.dz-dot[aria-pressed=true] { box-shadow: 0 0 0 3px var(--paper, #F5F0E8), 0 0 0 6px var(--pink, #D4266A); }
 .dz-note { font-size: 13px; color: var(--ink-faded, #6B6158); margin: 2px 2px 0; }
 .dz-in { width: 100%; font: 600 17px 'DM Sans', sans-serif; padding: 12px 14px; border-radius: 12px; border: 2px solid var(--line, #E3DACB); background: #fff; color: var(--ink, #1A1410); }
 .dz-in:focus { outline: none; border-color: var(--ink, #1A1410); }
@@ -78,17 +87,20 @@ const CSS = `
 .dz-btn.quiet { border-color: transparent; background: transparent; color: var(--ink-faded, #6B6158); }
 .dz-songs { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
 .dz-song { display: flex; align-items: center; gap: 12px; border: 2px solid transparent; background: #fff; border-radius: 14px; padding: 6px 12px 6px 6px; cursor: pointer; text-align: left; font: 600 15px 'DM Sans', sans-serif; color: var(--ink, #1A1410); min-height: 52px; }
-.dz-song[aria-checked=true] { border-color: var(--ink, #1A1410); }
+.dz-song[aria-checked=true] { border-color: var(--pink, #D4266A); box-shadow: inset 0 0 0 1px var(--pink, #D4266A); }
 .dz-song .pl { width: 40px; height: 40px; border-radius: 50%; background: var(--paper-aged, #EFE7D9); display: flex; align-items: center; justify-content: center; flex: none; }
 .dz-song .pl.on { background: var(--pink, #D4266A); color: #fff; }
 .dz-song .nm { flex: 1; min-width: 0; }
 .dz-song .ck { font-weight: 800; color: var(--pink-deep, #B01E58); visibility: hidden; }
 .dz-song[aria-checked=true] .ck { visibility: visible; }
-.dz-frames { display: flex; flex-wrap: wrap; gap: 10px; }
+.dz-msg { position: absolute; inset: 0; background: #F5F0E8; }
+.dz-msg .fc { border-radius: 0; height: 100%; width: 100%; aspect-ratio: auto; }
+.dz-view { display: inline-flex; background: #fff; border-radius: 999px; padding: 3px; box-shadow: 0 0 0 1px rgba(26,20,16,.1); }
+.dz-view button { border: 0; background: none; border-radius: 999px; padding: 7px 14px; min-height: 36px; font: 700 13px 'DM Sans', sans-serif; color: inherit; cursor: pointer; }
+.dz-view button[aria-selected=true] { background: #FCE7EF; color: #1A1410; box-shadow: inset 0 0 0 1.5px var(--pink, #D4266A); }
+.dz-frames { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; }
 .dz-frame { width: 72px; padding: 0; border: 0; background: none; cursor: pointer; text-align: center; font: inherit; font-size: 12px; line-height: 1.2; color: inherit; }
-.dz-frame .fr { display: block; width: 72px; height: 128px; border-radius: 8px; margin-bottom: 4px; background: #2B2116 center / cover no-repeat; box-shadow: 0 0 0 1px rgba(26,20,16,.12); position: relative; overflow: hidden; }
-.dz-frame .fr::before { content: ''; position: absolute; inset: 0; background: linear-gradient(160deg, #7ECDD5, #F4C0D1); z-index: -1; }
-.dz-frame.none .fr { background: linear-gradient(160deg, #7ECDD5, #F4C0D1); display: grid; place-items: center; font-weight: 700; color: #1A1410; }
+.dz-frame .fr { display: block; width: 72px; height: 128px; border-radius: 8px; margin-bottom: 4px; background: #F5F0E8; box-shadow: 0 0 0 1px rgba(26,20,16,.12); position: relative; overflow: hidden; }
 .dz-frame[aria-checked=true] .fr { box-shadow: 0 0 0 3px #D4266A; }
 `
 const PLAY = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>'
@@ -97,24 +109,29 @@ const TOOLS = [['look', 'Start from'], ['paper', 'Paper'], ['edge', 'Edge'], ['d
 
 // root: an element to fill. value: { vibe, design, song, headline, frame } (changed in place). data(): { first, host, n, prompt, moment }.
 // photo (card page only): { url() -> string|null, add(file) -> Promise, remove() -> Promise }. onChange(value): after any change.
-export function mountDesigner(root, { catalog, value, data, photo = null, onChange = () => {} }) {
+// stage: false when the page shows its own preview of the card (the builder keeps one preview on every step)
+export function mountDesigner(root, { catalog, value, data, photo = null, onChange = () => {}, stage = true }) {
   if (!document.getElementById('dz-css')) document.head.insertAdjacentHTML('beforeend', `<style id="dz-css">${CSS}</style>`)
   const audio = new Audio(); audio.preload = 'none'
   let playing = null, shownMood = null, tool = 'look'
   root.style.container = 'dz / inline-size' // the layout follows the space it's given (see @container dz)
   root.innerHTML = `<div class="dz">
-    <div class="dz-stage"><div class="dz-phone"><iframe title="Preview of the cover" tabindex="-1" sandbox="allow-scripts allow-same-origin"></iframe></div>
+    <div class="dz-stage"><div class="dz-phone"><iframe title="Preview of the cover" tabindex="-1" sandbox="allow-scripts allow-same-origin"></iframe><div class="dz-msg hidden"></div></div>
+      <div class="dz-view" role="tablist" aria-label="Preview"><button type="button" role="tab" data-view="cover" aria-selected="true">Cover</button><button type="button" role="tab" data-view="msg" aria-selected="false">A message</button></div>
       <button type="button" class="dz-replay">&#8635; Play it again</button></div>
     <div class="dz-side">
+      <div><p class="dz-h">Pick a theme</p><div class="dz-frames" role="radiogroup" aria-label="Theme"></div><p class="dz-note dz-framenote"></p></div>
+      <details class="dz-fine"><summary>Fine-tune the cover <small>colors, lettering, first line</small></summary><div class="dz-finein">
       <div><p class="dz-h"><span>Design</span><button type="button" class="dz-reset hidden">Back to the look as made</button></p>
         <div class="dz-tools" role="tablist" aria-label="What to change">${TOOLS.map(([id, label]) => `<button type="button" class="dz-tool" role="tab" data-tool="${id}">${label}</button>`).join('')}</div>
         <div class="dz-row dz-opts"></div><p class="dz-note dz-optnote"></p></div>
       <div><p class="dz-h">First line <small>optional</small></p><div class="dz-quick"></div><input class="dz-in dz-head" maxlength="${catalog.headlineMax || 40}" autocomplete="off" aria-label="First line of the cover"></div>
       ${photo ? '<div><p class="dz-h">Photo <small>optional</small></p><div class="dz-photo"><span class="th"></span><button type="button" class="dz-btn dz-addph"></button><button type="button" class="dz-btn quiet dz-rmph hidden">Remove</button><input type="file" accept="image/*" class="hidden dz-file"></div></div>' : ''}
-      <div><p class="dz-h">Around each message <small>optional</small></p><div class="dz-frames" role="radiogroup" aria-label="Frame around each message"></div><p class="dz-note dz-framenote"></p></div>
+      </div></details>
       <div><p class="dz-h">Song</p><div class="dz-row dz-moods" role="group" aria-label="Kind of song"></div><div class="dz-songs" role="radiogroup" aria-label="Song"></div><p class="dz-note dz-songnote"></p></div>
     </div></div>`
   const $ = (s) => root.querySelector(s)
+  if (!stage) $('.dz').classList.add('nostage')
   const frame = $('iframe')
   const memorial = () => data().moment === 'memory' || data().moment === 'blessing' // the quiet moments: no loud pieces, nothing falling
   const current = () => value.design ? cleanDesign(value.design) : { ...(PRESETS[value.vibe] || PRESETS.postcard) }
@@ -122,9 +139,11 @@ export function mountDesigner(root, { catalog, value, data, photo = null, onChan
 
   let timer = null
   function preview(now) {
+    if (!stage) return
+    if (now && view !== 'cover' && !refreshing) setView('cover')
     clearTimeout(timer)
     timer = setTimeout(() => {
-      frame.srcdoc = coverHtml({ ...data(), theme: value.vibe, design: value.design || null, headline: value.headline, photo: photo?.url() || null })
+      frame.srcdoc = coverHtml({ ...data(), theme: value.vibe, design: value.design || null, headline: value.headline, photo: photo?.url() || null, frameSrc: value.frame ? `/frames/${value.frame}.webp` : null })
     }, now ? 0 : 300)
   }
   function fit() {
@@ -193,10 +212,18 @@ export function mountDesigner(root, { catalog, value, data, photo = null, onChan
   function drawFrames() {
     const list = FRAMES.filter((f) => !memorial() || f.quiet || f.collection === 'Everyday')
     if (value.frame && !list.some((f) => f.id === value.frame)) value.frame = null
-    $('.dz-frames').innerHTML = `<button type="button" class="dz-frame none" role="radio" data-frame="" aria-checked="${!value.frame}"><span class="fr">Full</span>Full screen</button>` +
-      list.map((f) => `<button type="button" class="dz-frame" role="radio" data-frame="${f.id}" aria-checked="${value.frame === f.id}"><span class="fr" style="background-image:url('/frames/${f.id}.webp')"></span>${esc(f.label)}</button>`).join('')
+    $('.dz-frames').innerHTML = `<button type="button" class="dz-frame" role="radio" data-frame="" aria-checked="${!value.frame}"><span class="fr">${framedMessage({ frame: null, person: 0 })}</span>Full screen</button>` +
+      list.map((f) => `<button type="button" class="dz-frame" role="radio" data-frame="${f.id}" aria-checked="${value.frame === f.id}"><span class="fr">${framedMessage({ frame: f.id, person: 0 })}</span>${esc(f.label)}</button>`).join('')
     const f = FRAMES.find((x) => x.id === value.frame)
-    $('.dz-framenote').textContent = f ? `Every message sits inside this frame, with the person's name written on it.` : 'Each message fills the screen, with a name tag in the corner.'
+    $('.dz-framenote').textContent = f ? `The ${f.label.toLowerCase()} frame goes around every message, the cover and the ending, with a cover to match.` : 'Each message fills the screen, with a name tag in the corner.'
+  }
+  // the stage shows either the cover or one message in its frame; picking a frame shows the message
+  let view = 'cover'
+  function setView(v) {
+    view = v
+    root.querySelectorAll('.dz-view button').forEach((b) => b.setAttribute('aria-selected', b.dataset.view === v))
+    $('.dz-msg').classList.toggle('hidden', v !== 'msg'); $('.dz-replay').classList.toggle('hidden', v !== 'cover')
+    if (v === 'msg') $('.dz-msg').innerHTML = framedMessage({ frame: value.frame, person: 1 })
   }
   function drawPhoto() {
     if (!photo) return
@@ -215,7 +242,7 @@ export function mountDesigner(root, { catalog, value, data, photo = null, onChan
   audio.addEventListener('ended', () => { playing = null; drawSongs() })
 
   root.addEventListener('click', async (e) => {
-    const t = e.target.closest('.dz-tool'); if (t) { tool = t.dataset.tool; drawTools(); return }
+    const t = e.target.closest('.dz-tool'); if (t) { tool = t.dataset.tool; drawTools(); if (view !== 'cover') setView('cover'); return }
     const look = e.target.closest('[data-look]')
     if (look) { value.vibe = look.dataset.look; value.design = null; drawTools(); if (shownMood === 'auto') drawSongs(); preview(true); onChange(value); return }
     const set = e.target.closest('[data-set]'); if (set) { setLayer(set.dataset.set, set.dataset.v); return }
@@ -225,7 +252,16 @@ export function mountDesigner(root, { catalog, value, data, photo = null, onChan
     const mood = e.target.closest('[data-mood]')
     if (mood) { shownMood = mood.dataset.mood; if (shownMood === 'auto') { value.song = null; onChange(value) } drawSongs(); return }
     const fr = e.target.closest('[data-frame]')
-    if (fr) { const id = fr.dataset.frame || null; if (value.frame !== id) { value.frame = id; onChange(value) } drawFrames(); return }
+    if (fr) {
+      const id = fr.dataset.frame || null, m = data().moment, look = FRAME_LOOK[id]
+      value.frameTouched = true; value.frame = id
+      // one tap sets the theme: the frame and its matching cover (a blessing keeps its hymnal cover; a look must suit the occasion)
+      if (look && m !== 'blessing' && looksFor(catalog.vibes, m).some((v) => v.id === look)) { value.vibe = look; value.design = null }
+      onChange(value); drawFrames(); drawTools(); if (shownMood === 'auto') drawSongs()
+      if (stage) setView('msg'); else preview(true)
+      return
+    }
+    const vw = e.target.closest('[data-view]'); if (vw) { setView(vw.dataset.view); if (vw.dataset.view === 'cover') preview(true); return }
     const pl = e.target.closest('[data-play]')
     const song = e.target.closest('.dz-song')
     if (song) {
@@ -247,10 +283,13 @@ export function mountDesigner(root, { catalog, value, data, photo = null, onChan
     try { await photo.add(f) } finally { drawPhoto(); preview(true) }
   })
 
+  let refreshing = false
   function refresh() {
+    refreshing = true
     $('.dz-head').value = value.headline || ''
     $('.dz-head').placeholder = HEADLINES[data().moment] || 'A card for'
-    drawTools(); drawQuick(); drawFrames(); drawSongs(); drawPhoto(); preview(true)
+    drawTools(); drawQuick(); drawFrames(); drawSongs(); drawPhoto(); preview(true); if (view === 'msg') setView('msg')
+    refreshing = false
   }
   refresh()
   return { refresh, stop }

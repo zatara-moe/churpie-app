@@ -308,6 +308,7 @@ export async function stitch(job, { fetchClip, outFile, wideFile = null, shortFi
   const theme = job.theme || 'postcard'
   const png = (n) => path.join(tmp, `${n}.png`)
   const frame = frameFor(job.frame) // null: every message fills the screen, as before
+  const frameSrc = frame ? `data:image/webp;base64,${fs.readFileSync(frame.file).toString('base64')}` : null // the cover and ending sit in the same frame
   if (job.frame && !frame) log(`[${job.cardId}] frame "${job.frame}" not found, using full screen`)
   try {
     const first = shortName(job.recipientName)
@@ -391,7 +392,7 @@ export async function stitch(job, { fetchClip, outFile, wideFile = null, shortFi
       }
       const dir = path.join(tmp, 'end-frames'); fs.mkdirSync(dir)
       const endSecs = endSecondsFor(job.moment, faces.length)
-      await makeCover(end, await painter.end({ theme, design: job.design || null, moment: job.moment, first, n: job.clips.length, faces }, dir, 30, endSecs), endSecs)
+      await makeCover(end, await painter.end({ theme, frameSrc, design: job.design || null, moment: job.moment, first, n: job.clips.length, faces }, dir, 30, endSecs), endSecs)
     } catch (err) {
       log(`[${job.cardId}] end failed, using the plain end card: ${err.message}`)
       await makeCard(end, await painter.card('end', { n: job.clips.length, first, memory: job.moment === 'memory' }, theme, png('end')), 5)
@@ -408,7 +409,7 @@ export async function stitch(job, { fetchClip, outFile, wideFile = null, shortFi
         if (job.photoKey) { const f = path.join(tmp, 'cover-photo'); await fetchClip(job.photoKey, f); photo = dataUrl(f) }
         const still = parts[0] ? await grabFrame(parts[0], path.join(tmp, 'cover-next.jpg'), false) : null
         log(`[${job.cardId}] cover (${theme})`)
-        await makeCover(cover, await painter.cover({ theme, design: job.design || null, moment: job.moment, first, headline: job.headline, host: job.hostName, n: job.clips.length, prompt: job.prompt, photo, next: still ? dataUrl(still) : null }, frames), coverSeconds(job.prompt))
+        await makeCover(cover, await painter.cover({ theme, frameSrc, design: job.design || null, moment: job.moment, first, headline: job.headline, host: job.hostName, n: job.clips.length, prompt: job.prompt, photo, next: still ? dataUrl(still) : null }, frames), coverSeconds(job.prompt))
       } catch (err) {
         log(`[${job.cardId}] cover failed, using the title card: ${err.message}`)
         await makeCard(cover, await painter.card('title', { first, host: job.hostName, n: job.clips.length, prompt: job.prompt, blessing: job.moment === 'blessing', gift: job.design?.gift }, theme, png('title')), 4)
