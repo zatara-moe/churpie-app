@@ -1,6 +1,6 @@
 # churpie
 
-> Churpie is a free group video card. One person (the host) starts a card for someone and sends one link. Everyone who loves that person records about 15 seconds on their phone, with no sign-in needed, or writes a short note. Churpie stitches the messages into one reel with music and names, and the host sends it to them. Made by David Zatara and Gage Stone at Sherwood Digital in Flagstaff, Arizona.
+> Churpie is a free group video card. One person (the host) starts a card for someone and sends one link. Everyone who loves that person records about 15 seconds on their phone, with no sign-in needed, or writes a short note. Churpie stitches the messages into one reel with music and names, and the host sends it to them. Made by David Zatara and Gage Stone in Flagstaff, Arizona.
 
 ## Facts
 
