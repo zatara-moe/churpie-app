@@ -56,7 +56,7 @@ on your Mac (STITCHER-MAC.command with the staging address and token), so stagin
 
 | What broke | Fastest undo |
 |---|---|
-| The site or API | Cloudflare dashboard → Workers & Pages → churpie → Deployments → the previous one → **Rollback**. Or `npx wrangler rollback`. |
+| The site or API | Cloudflare dashboard → Workers & Pages → churpie-app → Deployments → the previous one → **Rollback**. Or `npx wrangler rollback --name churpie-app`. |
 | The reel maker | Google Cloud → Cloud Run → churpie-stitcher → Revisions → send 100% of traffic to the previous revision. Or `gcloud run services update-traffic churpie-stitcher --region us-west1 --to-revisions <previous-revision>=100` |
 | Both, from the code | GitHub Desktop → History → right-click the commit → **Revert changes in commit** → push. This redeploys both. |
 
@@ -67,17 +67,19 @@ Rolling back the code never rolls back the database. That's why database changes
 | Secret | Where it lives | Used for |
 |---|---|---|
 | STITCH_TOKEN | Worker secret and the Cloud Run service's environment | the reel maker talking to the API |
-| ADMIN_SESSION_SECRET | Worker secret | signing admin sign-ins (falls back to STITCH_TOKEN if missing: set it, so the two are separate) |
+| ADMIN_SESSION_SECRET | Worker secret | signing admin sign-ins (falls back to STITCH_TOKEN if missing). Set it with **ADMIN-SIGNIN-MAC.command** |
 | ADMIN_EMAILS | Worker secret | who can open /admin |
 | RESEND_API_KEY | Worker secret | email |
 | TURNSTILE_SECRET | Worker secret | the bot check |
 
-Keep the values in a password manager, not in files. STITCH_TOKEN.txt in the project folder is ignored by git, but it is
-still a plain-text copy on the Mac: move it into the password manager and delete the file.
+Keep the values in a password manager or the Keychain, not in files. **SAVE-TOKEN-MAC.command** moves STITCH_TOKEN.txt into
+the Mac's Keychain (as "churpie STITCH_TOKEN") and deletes the file; STITCHER-MAC.command reads it from there.
+The live Worker is named **churpie-app** (deployed from GitHub), even though wrangler.toml says "churpie": pass
+`--name churpie-app` to wrangler commands that change the live site.
 
 Rotating STITCH_TOKEN (any time someone who knew it leaves, and once a year):
 1. Make a new 40-character random value.
-2. `npx wrangler secret put STITCH_TOKEN` and paste it.
+2. `npx wrangler secret put STITCH_TOKEN --name churpie-app` and paste it.
 3. Cloud Run → churpie-stitcher → Edit & deploy new revision → Variables → STITCH_TOKEN → the new value.
 4. Between steps 2 and 3, reels wait in line; nothing is lost. Make one test reel afterwards.
 
@@ -110,7 +112,7 @@ Rules from now on:
 
 ## When something's wrong
 
-1. Cloudflare → Workers & Pages → churpie → Logs: filter for `error`.
+1. Cloudflare → Workers & Pages → churpie-app → Logs: filter for `error`.
 2. /admin → the system notes at the top flag problems such as email bounces and tracking that went quiet.
 3. A reel stuck in "We are making the reel": the host can press Try again; from /admin, Retry. Cloud Run logs say why.
 4. If in doubt, roll back first (table above), then investigate.

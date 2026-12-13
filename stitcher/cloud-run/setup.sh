@@ -44,10 +44,10 @@ else
 fi
 
 say "5/6  The reel maker's key"
-echo "     Paste the contents of STITCH_TOKEN.txt (in your churpie-2 folder), then press Return."
+echo "     Paste the stitcher password (Keychain Access, search churpie; or STITCH_TOKEN.txt if you still have it), then press Return."
 echo "     Nothing shows while you paste; that's on purpose."
 read -rs TOKEN; echo
-[ -n "$TOKEN" ] || stop "No key pasted. Run this again when you have STITCH_TOKEN.txt open."
+[ -n "$TOKEN" ] || stop "No key pasted. Run this again when you have the stitcher password copied."
 
 say "6/6  Building and deploying the reel maker (5 to 10 minutes the first time)"
 # asleep until woken; one reel at a time; never more than one copy running, so it can't run up a bill
