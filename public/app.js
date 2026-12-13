@@ -36,9 +36,12 @@ export async function share({ title, text, url }) {
 // The short name used everywhere a card speaks about its person: "Rosa Garcia" is Rosa, "Rosa and Sam Lee" is
 // Rosa & Sam, "Aunt Rosa" and "The Garcias" stay whole. A list with commas is kept as typed.
 const NAME_LEAD = /^(the|aunt|auntie|uncle|grandma|grandpa|granny|nana|papa|mama|dr\.?|mr\.?|mrs\.?|ms\.?|miss|coach|pastor|father|sister|brother|professor|prof\.?|tía|tia|tío|tio|abuela|abuelo)$/i
-const oneName = (t) => { const w = t.split(' '); return w.length > 1 && NAME_LEAD.test(w[0]) ? `${w[0]} ${w[1]}` : w[0] }
+// a double first name (Mary Ann, María José, Juan Carlos) stays whole: two words where the second is a common
+// given name. A host can also keep any name whole from the form, which joins it with no-break spaces.
+const DOUBLE = /^(ann|anne|anna|marie|maria|maría|mae|lou|louise|lynn|beth|jo|josé|jose|sue|kay|ellen|jane|elena|luisa|isabel|carlos|luis|juan|pablo|miguel|antonio|manuel|eduardo|francisco|javier)$/i
+const oneName = (t) => { const w = t.split(' '); return w.length > 1 && (NAME_LEAD.test(w[0]) || (w.length === 2 && DOUBLE.test(w[1]))) ? `${w[0]} ${w[1]}` : w[0] }
 export function firstName(s) {
-  const t = String(s || '').trim().replace(/\s+/g, ' ')
+  const t = String(s || '').trim().replace(/[ \t\r\n]+/g, ' ')
   if (!t) return ''
   if (t.includes(',')) return t.slice(0, 40)
   const pair = t.split(/ (?:&|\+|and) /i)

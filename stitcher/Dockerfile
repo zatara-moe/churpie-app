@@ -9,6 +9,7 @@ COPY cards ./cards
 COPY music ./music
 COPY assets ./assets
 COPY fonts ./fonts
+COPY frames ./frames
 RUN npm install --omit=dev --no-audit --no-fund
 ENV NODE_ENV=production POLL_SECONDS=20
 # APP_URL and STITCH_TOKEN come from the host's environment.

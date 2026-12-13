@@ -181,6 +181,12 @@
   #design .db { padding: 18px; }
   #design .df { position: sticky; bottom: 0; padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); background: var(--paper); border-top: 1px solid var(--line, #E3DACB); }
   @media (max-width: 719px) { #design { width: 100vw; height: 100dvh; border-radius: 0; margin: 0; } }
+
+  .send-sheet { border: 0; border-radius: 24px; padding: 22px; max-width: 420px; width: calc(100% - 32px); background: var(--paper, #F5F0E8); box-shadow: 0 24px 60px rgba(26,20,16,0.3); }
+  .send-sheet::backdrop { background: rgba(26,20,16,0.45); }
+  .send-sheet h2 { font-family: 'DM Serif Display', serif; font-weight: 400; font-size: 28px; margin: 0 0 6px; }
+  .send-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0 6px; }
+  .send-opts .btn { background: #fff; box-shadow: inset 0 0 0 1.5px var(--ink); }
 </style>
 </head>
 <body>
@@ -298,15 +304,15 @@ matchMedia('(min-width: 960px)').addEventListener?.('change', placeDock)
 
 // ── shares ──────────────────────────────────────────────────────────────────
 const inviteText = () => memorial
-  ? `I'm gathering memories of ${first} into one video, and I'd love you in it. Tap the link, record ${data.card.clipSeconds} seconds. No sign-in needed.`
-  : `I'm making a surprise video for ${first} and I'd love you in it. Tap the link, record ${data.card.clipSeconds} seconds, done. No sign-in needed. (Shh, don't tell ${first}.)`
+  ? `I'm gathering memories of ${first} into one video, and I'd love you in it. Tap the link, record ${data.card.clipSeconds} seconds.`
+  : `I'm making a surprise video for ${first} and I'd love you in it. Tap the link, record ${data.card.clipSeconds} seconds, done. (Shh, don't tell ${first}.)`
 function nudgeText() {
   const c = data.card
   const left = c.deadlineAt && !c.deadlinePassed ? fmtDays(c.deadlineAt) : ''
   const when = left === 'today' ? 'Last day' : left ? `${left[0].toUpperCase()}${left.slice(1)} left` : 'Still time'
   return memorial
-    ? `${when} to add a memory of ${first}. ${c.clipSeconds} seconds, no sign-in: ${c.links.invite}`
-    : `${when} to add yours for ${first}. It takes ${c.clipSeconds} seconds, no sign-in. ${c.links.invite}`
+    ? `${when} to add a memory of ${first}. ${c.clipSeconds} seconds: ${c.links.invite}`
+    : `${when} to add yours for ${first}. It takes ${c.clipSeconds} seconds. ${c.links.invite}`
 }
 function invite() {
   const link = data.card.links.invite
@@ -315,7 +321,7 @@ function invite() {
   const canShare = !!navigator.share
   $('#dlgBody').innerHTML = `
     <div class="row between"><h2>Invite ${F}'s people</h2><button class="btn quiet" data-close style="width: auto; min-height: 0; padding: 4px 8px">Close</button></div>
-    <p class="muted">Send this to a group chat, a family thread, a work channel. Anyone with it can add a ${data.card.clipSeconds}-second video. No sign-in needed.</p>
+    <p class="muted">Send this to a group chat, a family thread, a work channel. Anyone with it can add a ${data.card.clipSeconds}-second video.</p>
     <div class="invite-card">
       <p class="ghost" style="text-transform: uppercase; letter-spacing: 1px">What they'll get</p>
       <p class="bubble" style="margin-top: 8px">${esc(inviteText())}</p>
@@ -360,10 +366,38 @@ window.addEventListener('message', async (e) => {
 const hasMine = () => data.clips.some((c) => c.name.trim().toLowerCase() === String(data.card.hostName || '').trim().toLowerCase())
 function sendReel() {
   const n = readyClips().length
-  return share(memorial
+  const msg = memorial
     ? { title: `In memory of ${first}`, text: `${plural(n, 'person', 'people')} shared what they remember about ${first}. Find a quiet moment.`, url: data.card.links.watch }
-    : { title: `${first}, people made you something`, text: `${first}, ${plural(n, 'person', 'people')} made you something. Find a quiet moment.`, url: data.card.links.watch })
+    : { title: `${first}, people made you something`, text: `${first}, ${plural(n, 'person', 'people')} made you something. Find a quiet moment.`, url: data.card.links.watch }
+  // on a phone, the phone's own share menu is the natural way; on a computer it can open somewhere easy to miss,
+  // so offer churpie's own choices there and always end with something visible
+  if (matchMedia('(pointer: coarse)').matches) return share(msg).then((r) => { if (r !== 'cancelled') sentNote() })
+  sendSheet(msg)
 }
+function sendSheet({ title, text, url }) {
+  document.getElementById('sendSheet')?.remove()
+  const body = `${text}\n${url}`
+  document.body.insertAdjacentHTML('beforeend', `<dialog id="sendSheet" class="send-sheet" aria-label="Send the reel">
+    <h2>Send it to ${esc(first)}</h2>
+    <p class="muted">Pick how ${esc(first)} usually hears from you. Only people with this link can watch it.</p>
+    <div class="send-opts">
+      <a class="btn" id="ssText" href="sms:?&body=${encodeURIComponent(body)}">Text</a>
+      <a class="btn" id="ssMail" href="mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}">Email</a>
+      <button class="btn" id="ssCopy" type="button">Copy link</button>
+      ${navigator.share ? '<button class="btn" id="ssMore" type="button">Other apps</button>' : ''}
+    </div>
+    <button class="btn quiet" id="ssClose" type="button">Not yet</button>
+  </dialog>`)
+  const d = document.getElementById('sendSheet'), done = () => { d.close(); d.remove(); sentNote() }
+  d.showModal()
+  d.querySelector('#ssText').addEventListener('click', () => setTimeout(done, 400))
+  d.querySelector('#ssMail').addEventListener('click', () => setTimeout(done, 400))
+  d.querySelector('#ssCopy').onclick = async () => { await navigator.clipboard?.writeText(`${text} ${url}`); toast('Link copied. Paste it to them anywhere.'); done() }
+  d.querySelector('#ssMore')?.addEventListener('click', async () => { const r = await share({ title, text, url }); if (r !== 'cancelled') done() })
+  d.querySelector('#ssClose').onclick = () => { d.close(); d.remove() }
+}
+// a clear "it's on its way" after sending; the board turns to "Opened" on its own once they watch it
+function sentNote() { toast(`On its way. You'll see here when ${first} opens it.`) }
 const saveHref = () => `/api/host/${token}/reel.mp4?download=1`
 
 // ── render ──────────────────────────────────────────────────────────────────
@@ -420,6 +454,8 @@ function goFirst() {
   dock(`<button class="btn primary big" data-act="record" id="recordFirst"><span style="width: 14px; height: 14px; border-radius: 50%; background: #fff"></span>Record mine first</button>
     <button class="btn soft" id="skipFirst">Skip, invite people now</button>`)
   $('#skipFirst').onclick = () => { store.set('skipFirst', true); render(); invite() }
+  // arriving from "Record mine first" on the card-ready screen: open the camera straight away
+  if (location.hash === '#record') { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => $('#recordFirst')?.click(), 250) }
   moreBox()
 }
 
@@ -427,7 +463,8 @@ function goFirst() {
 function collecting() {
   const { card } = data
   const ready = readyClips()
-  const max = card.maxClips || 50, left = Math.max(0, max - ready.length)
+  // "room for N more" counts what the server counts toward the limit: ready, still uploading and hidden messages
+  const max = card.maxClips || 50, left = Math.max(0, max - data.clips.filter((c) => ['ready', 'uploading', 'hidden'].includes(c.status)).length)
   const host = String(card.hostName || '').trim().toLowerCase()
   const fresh = ready.filter((c) => !seenIds.has(c.id) && c.name.trim().toLowerCase() !== host).length
   const flagged = ready.filter((c) => c.flags?.length)
@@ -645,7 +682,7 @@ let designer = null, designValue = null
 async function openDesign() {
   try { catalog = catalog || await api('/api/catalog') } catch (err) { toast(err.message); return }
   const { mountDesigner, shrinkPhoto } = await import('/designer.js')
-  designValue = { vibe: data.card.vibe, design: data.card.design || null, song: data.card.song, headline: data.card.headline || '' }
+  designValue = { vibe: data.card.vibe, design: data.card.design || null, song: data.card.song, headline: data.card.headline || '', frame: data.card.frame || null }
   const readyN = readyClips().length
   designer = mountDesigner($('#designBody'), {
     catalog, value: designValue,
@@ -673,7 +710,7 @@ $('#designSave').addEventListener('click', async () => {
   const btn = $('#designSave'); btn.disabled = true
   try {
     await api(`/api/host/${token}/look`, { method: 'POST', body: designValue })
-    Object.assign(data.card, { vibe: designValue.vibe, design: designValue.design, song: designValue.song, headline: designValue.headline.trim() || null })
+    Object.assign(data.card, { vibe: designValue.vibe, design: designValue.design, song: designValue.song, headline: designValue.headline.trim() || null, frame: designValue.frame || null })
     $('#design').close(); toast('Saved. The reel will open with it.'); render()
   } catch (err) { toast(err.message) } finally { btn.disabled = false }
 })

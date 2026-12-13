@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Start a card · churpie.</title>
-<meta name="description" content="Make a free group video card in about a minute: pick the moment, ask one question, and send one link. Everyone adds 15 seconds from their phone.">
+<meta name="description" content="Make a group video card in about a minute: pick the moment, ask one question, and send one link. Everyone adds 15 seconds from their phone.">
 <link rel="canonical" href="https://churpie.me/new">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Start a card · churpie.">
-<meta property="og:description" content="A video card from everyone who loves them. One link, a few seconds each, one reel to keep. Free.">
+<meta property="og:description" content="A video card from everyone who loves them. One link, a few seconds each, one reel to keep.">
 <meta property="og:image" content="https://churpie.me/og/site.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -65,6 +65,7 @@
     .live { grid-column: 1; grid-row: 1 / span 4; position: sticky; top: 100px; margin: 0; padding: 8px 0 0; background: transparent; }
     .live .pv { box-shadow: 0 2px 0 rgba(0,0,0,0.04), 0 24px 48px rgba(26,20,16,0.16); }
     main.wrap > form { grid-column: 2; grid-row: 1; }
+    main.wrap > #step3 { grid-column: 1 / -1; } /* the cover step brings its own preview, so it gets the full width */
     main.wrap > #checkEmail { grid-column: 2; grid-row: 1; }
     #done { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px 40px; align-items: start; }
     #done.hidden { display: none; }
@@ -72,6 +73,11 @@
     #done .phone-msg { grid-column: 1; grid-row: 2 / span 3; }
     #done .share-grid, #done #qrBox, #done .host-card { grid-column: 2; }
   }
+  .gofirst { display: grid; grid-template-columns: auto 1fr; gap: 10px 14px; align-items: center; background: #fff; border-radius: 22px; padding: 16px; box-shadow: inset 0 0 0 2px var(--pink-pale); }
+  .gofirst .gf-cam { width: 52px; height: 52px; border-radius: 50%; border: 3px dashed var(--pink); background: var(--pink-pale); color: var(--pink); display: flex; align-items: center; justify-content: center; }
+  .gofirst .gf-t { font-size: 16px; line-height: 1.4; } .gofirst .gf-t b { font-family: 'DM Serif Display', serif; font-weight: 400; font-size: 22px; display: block; }
+  .gofirst .btn, .gofirst .gf-or { grid-column: 1 / -1; margin: 0; }
+  @media (min-width: 960px) { #done .gofirst { grid-column: 1 / -1; } }
   #qr { display: flex; justify-content: center; padding: 12px; background: #fff; border-radius: 16px; }
   .occs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .occs .choice { display: flex; align-items: center; gap: 10px; min-height: 56px; }
@@ -113,6 +119,7 @@
     <p class="dlc-line hidden" id="dlcLine">With Digital Lutheran Church · <a id="dlcLineBack" href="https://www.digitallutheranchurch.com/pray/for/">Back to prayers</a><small>Churpie is a separate website. The church never sees your card or anyone's message.</small></p>
     <h1>Who's this one for?</h1>
     <label class="field"><span>Their first name <span class="eg">· like Rosa, or Rosa &amp; Sam</span></span><input type="text" name="recipientName" required maxlength="60" autocapitalize="words"></label>
+    <p class="namehint hidden" id="nameHint" aria-live="polite">On the card: <b id="nameShort"></b>. <button type="button" class="linkish" id="nameWhole">Use “<span id="nameTyped"></span>” instead</button></p>
     <label class="field"><span>Your name <span class="eg">· so people know who's asking</span></span><input type="text" name="hostName" required maxlength="60" autocapitalize="words" autocomplete="given-name"></label>
     <h2 style="margin-top: 6px">What's the occasion?</h2>
     <div class="choices occs" id="moments" role="group" aria-label="occasion"></div>
@@ -222,6 +229,14 @@
     </div>
     <a class="hidden dlc-back" href="#" style="display:block; text-align:left; text-decoration:none; color:inherit; background: var(--amber-pale, #F3EBD8); border-radius: 14px; padding: 12px 14px; font-size: 15px; line-height: 1.45"></a>
 
+    <!-- seal, go first, then send: a card with one message already in gets answered much faster -->
+    <div class="gofirst" id="goFirstBox">
+      <span class="gf-cam" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
+      <div class="gf-t"><b>Go first.</b> People add theirs faster when they can see someone already did.</div>
+      <a class="btn primary" id="recordFirstLink" href="#">Record mine first</a>
+      <p class="ghost gf-or">Or send the invite now, below, and record yours later.</p>
+    </div>
+
     <div class="phone-msg">
       <div class="label">What they'll get</div>
       <div class="bubble"><textarea id="msg" aria-label="Your invite message. Tap to edit."></textarea></div>
@@ -264,7 +279,7 @@ import { mountDesigner } from '/designer.js'
 import { HOLIDAY_BIRTHDAY, PRESETS, VERSES, GIFT_LINES, verseCredit } from '/cover.js'
 import { icon } from '/brand.js'
 
-const state = { moment: 'birthday', tone: null, vibe: 'postcard', song: null, headline: '', design: null, holiday: false }
+const state = { moment: 'birthday', tone: null, vibe: 'postcard', song: null, headline: '', design: null, frame: null, holiday: false }
 
 // catches the usual slips (gmial.com, yahoo.con) before an email bounces
 const DOMAINS = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'icloud.com', 'aol.com', 'live.com', 'msn.com', 'comcast.net', 'me.com', 'proton.me', 'protonmail.com']
@@ -410,6 +425,21 @@ $('#hbdayOn').addEventListener('change', (e) => setHoliday(e.target.checked))
 $('#moments').addEventListener('click', fitHoliday)
 fitHoliday()
 $('#step1 [name=recipientName]').addEventListener('input', showAsked)
+// the card says their short name ("Rosa Garcia" is Rosa). Show it while they type, and let them keep the whole name
+// (Mary Ann, María José) with one tap: no-break spaces keep it together everywhere the card speaks it.
+function showNameHint() {
+  const input = $('#step1 [name=recipientName]'), typed = input.value.trim().replace(/[ \t]+/g, ' '), short = firstName(typed)
+  const differs = !!typed && !typed.includes(',') && short && short !== typed
+  $('#nameHint').classList.toggle('hidden', !differs)
+  if (differs) { $('#nameShort').textContent = short; $('#nameTyped').textContent = typed }
+}
+$('#nameWhole').addEventListener('click', () => {
+  const input = $('#step1 [name=recipientName]')
+  input.value = input.value.trim().replace(/[ \t]+/g, '\u00a0')
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+})
+$('#step1 [name=recipientName]').addEventListener('input', showNameHint)
+showNameHint()
 showAsked()
 choiceButtons($('#tones'), TONES.map(([id, label, hint]) => ({ id, label, hint })), 'tone', (t) => `${t.label}<small>${t.hint}</small>`)
 // "Loud" never fits a memorial
@@ -647,7 +677,7 @@ $('#step3').addEventListener('submit', async (e) => {
     const res = await api('/api/cards', { method: 'POST', body: {
       recipientName: f1.get('recipientName'), hostName: f1.get('hostName'), moment: state.moment,
       prompt: f2.get('prompt'), tone: state.tone, rules: $$('#rules input:checked').map((x) => x.value),
-      turnstile: await botCheck(), clipSeconds: secs, vibe: state.vibe, design: state.design, song: state.song, headline: state.headline, from: fromDlc ? 'dlc' : undefined,
+      turnstile: await botCheck(), clipSeconds: secs, vibe: state.vibe, design: state.design, song: state.song, headline: state.headline, frame: state.frame || null, from: fromDlc ? 'dlc' : undefined,
       // a Blessing card carries its verse and first words inside its design
       ...(state.moment === 'blessing' ? { design: { ...(state.design || PRESETS.quietnote), verse: state.verse, gift: state.gift } } : {}), deadlineAt: f3.get('deadlineAt') ? new Date(f3.get('deadlineAt')).toISOString() : null, hostEmail: f3.get('hostEmail') || null, googleCredential,
     } })
@@ -667,13 +697,13 @@ $('#step3').addEventListener('submit', async (e) => {
     showDlcBack(first)
     $('#doneSub').textContent = state.moment === 'blessing'
       ? `Now send it to the people who are praying for ${first}. Only people with this link can add to it, and ${first} sees it when you send it.`
-      : `Now send it to everyone who loves ${first}. Each person adds a few seconds.`
+      : `Record yours first, then send it to everyone who loves ${first}. Each person adds a few seconds.`
     $('#firstName3').textContent = first
     if (state.moment === 'blessing') $('#qrNote').textContent = 'For the church bulletin or a screen at church. People point their phone camera here.'
     const blessing = state.moment === 'blessing'
     $('#msg').value = blessing
       ? `I'm gathering blessings and prayers for ${first}, and I'd love yours. Tap the link and record ${secs} seconds. If you're not sure what to say, there are blessings there you can read.`
-      : `I'm making a surprise video for ${first} and I'd love you in it. Tap the link, record ${secs} seconds, done. No sign-in needed. (Shh, don't tell ${first}.)`
+      : `I'm making a surprise video for ${first} and I'd love you in it. Tap the link, record ${secs} seconds, done. (Shh, don't tell ${first}.)`
     $('#unfurl').innerHTML = `<img src="/og/${state.vibe}.png" alt="" style="display:block;width:100%;aspect-ratio:1200/630"><div class="t"><b>${escapeHtml(host)} is ${blessing ? 'gathering blessings for' : 'making a surprise video for'} ${escapeHtml(first)}</b><span>${escapeHtml(new URL(invite).host)}</span></div>`
     const text = () => `${$('#msg').value}\n${invite}`
     const wire = () => {
@@ -691,6 +721,7 @@ $('#step3').addEventListener('submit', async (e) => {
     }
     if (res.links.host) {
     $('#hostLink').href = res.links.host
+    $('#recordFirstLink').href = `${res.links.host}#record`
     $('#hostText').href = `sms:?&body=${encodeURIComponent(`My churpie card for ${first} (keep private): ${res.links.host}`)}`
     $('#copyHost').onclick = async () => { await navigator.clipboard.writeText(res.links.host); toast('Card link copied. Keep it somewhere safe.') }
     rememberBoard({ url: res.links.host, name: f1.get('recipientName'), n: 0, max: null, status: 'open', moment: state.moment })

@@ -116,6 +116,25 @@ function stickerHtml(name, location, blessing = false) {
   </style></head><body><div class="s"><span class="n">${e(name)}</span>${location ? `<span class="l">${e(location)}</span>` : ''}</div></body></html>`
 }
 
+// A frame with the person's name written in its tag: the frame PNG is the page, the name sits in the tag box in the
+// card's handwriting, shrunk to fit. The window stays clear; the video shows through it.
+function frameTagHtml(frame, name, location) {
+  // The Churpie card standard: the name plate is drawn here, the same shape in every frame (a paper label pinned
+  // across the window's top-left corner), so a name never moves when the frame changes. Only its ink follows the frame.
+  const [x, y, w, h] = frame.tag
+  const img = `data:image/webp;base64,${fs.readFileSync(frame.file).toString('base64')}`
+  return `<!doctype html><html><head>${FONTS}<style>
+    * { margin: 0; box-sizing: border-box; } body { width: 720px; height: 1280px; background: url(${img}) 0 0 / 720px 1280px no-repeat; position: relative; }
+    .t { position: absolute; left: ${x}px; top: ${y}px; width: ${w}px; height: ${h}px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 0 18px 0 34px;
+      background: #FFFCF4; color: ${frame.ink || '#3A2A1E'}; border-radius: 8px; transform: rotate(-2deg); transform-origin: left center;
+      box-shadow: 0 0 0 2px ${frame.ink || '#3A2A1E'}33, 0 6px 14px rgba(26,20,16,.22); }
+    .t::before { content: ''; position: absolute; left: 13px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; background: ${frame.ink || '#3A2A1E'}; opacity: .55; }
+    .n { font-family: 'Caveat', cursive; font-weight: 700; font-size: 46px; line-height: 1; white-space: nowrap; }
+    .l { font-family: 'DM Sans', sans-serif; font-weight: 700; font-size: 15px; letter-spacing: 1.2px; text-transform: uppercase; opacity: 0.7; margin-top: 2px; white-space: nowrap; }
+  </style></head><body><div class="t"><span class="n">${e(name)}</span>${location ? `<span class="l">${e(location)}</span>` : ''}</div>
+  <script>for (const el of document.querySelectorAll('.n, .l')) { let s = parseFloat(getComputedStyle(el).fontSize); while (el.scrollWidth > ${w - 52} && s > 14) { s -= 2; el.style.fontSize = s + 'px' } }</script></body></html>`
+}
+
 // ── Written notes: taped onto the reel, not a break in it ───────────────────────────────────────────
 // A note sits on lined paper, taped over a soft blur of the person beside it, with the same name tag every video gets.
 // Back-to-back notes become one moment: "A few words for Rosa", taped on one at a time.
@@ -212,6 +231,7 @@ export async function openPainter() {
     end: (data, dir, fps = 30, seconds = END_SECONDS) => film(endHtml(data), dir, fps, seconds),
     card: (kind, data, theme, file) => paint(cardHtml(theme, CARDS[kind](data)), file, false),
     sticker: (name, location, file, blessing = false) => paint(stickerHtml(name, location, blessing), file, true),
+    frameTag: (frame, name, location, file) => paint(frameTagHtml(frame, name, location), file, true),
     note: (kind, data, opts, file) => paint(noteHtml(NOTES[kind](data), opts), file, false),
     close: () => browser.close(),
   }
@@ -280,4 +300,4 @@ export async function renderOg(o) {
 }
 
 // for previews and tests: the HTML a still card or a note is painted from
-export { cardHtml, noteHtml, stickerHtml }
+export { cardHtml, noteHtml, stickerHtml, frameTagHtml }

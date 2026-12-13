@@ -124,6 +124,20 @@
   .as-reel .play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 64px; height: 64px; border-radius: 50%; border: 0; background: rgba(255,255,255,0.92); display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 3; box-shadow: 0 6px 18px rgba(0,0,0,0.18); }
   .as-reel.playing .play { display: none; }
   .as-reel .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 14px 12px; background: linear-gradient(transparent, rgba(0,0,0,0.35)); color: #fff; font-size: 12px; font-weight: 600; z-index: 2; pointer-events: none; }
+  /* The Churpie card standard: when the host picked a frame, the camera and the playback sit in the frame's window,
+     exactly where the reel will put them (window and plate from public/frames.js, as % of a 9:16 card). What the guest
+     sees while recording is what everyone will see. */
+  .framed { container-type: inline-size; background: #F5F0E8; }
+  .cam.framed.live, .as-reel.framed { aspect-ratio: 9 / 16; height: auto; max-height: none; width: min(100%, calc(72vh * 9 / 16)); margin-inline: auto; }
+  .cam.framed.live > video, .as-reel.framed > .fgv { position: absolute; inset: auto; left: 7.22%; top: 13.44%; width: 85.56%; height: 73.13%; border-radius: 3.9cqw; object-fit: cover; }
+  .framed .bgv, .framed .skin, .frame:has(.framed) .skin-tab { display: none; }
+  .framed .fart { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+  .cam.framed:not(.live) .fart, .cam.framed:not(.live) .tagname { display: none; }
+  .framed .tele, .framed .rail, .framed .calm, .framed .count, .framed .play, .framed .cap { z-index: 3; }
+  .framed .tagname { position: absolute; display: flex; align-items: flex-start; pointer-events: none; left: 5.14%; top: 10.94%; width: 40.7%; height: 5.7%; flex-direction: column; justify-content: center; gap: 0; padding: 0 4% 0 7.5%; background: #FFFCF4; border-radius: 2.5cqw; transform: rotate(-2deg); transform-origin: left center; box-shadow: 0 0 0 .5cqw rgba(58,42,30,.18), 0 1.4cqw 3cqw rgba(26,20,16,.22); z-index: 2; }
+  .framed .tagname::before { content: ''; position: absolute; left: 2.6%; top: 50%; width: 2.6cqw; height: 2.6cqw; margin-top: -1.3cqw; border-radius: 50%; background: var(--fink, #3A2A1E); opacity: .55; }
+  .framed .tagname b { background: none; box-shadow: none; padding: 0; font: 700 5.8cqw/1 'Caveat', cursive; color: var(--fink, #3A2A1E); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .framed .tagname i { background: none; padding: 0; font-size: 2.1cqw; letter-spacing: .1em; text-transform: uppercase; color: var(--fink, #3A2A1E); opacity: .7; }
   .note .how { margin: 8px 0 0; font-size: 14px; font-weight: 600; color: var(--ink-faded); }
   /* a blessing card: words someone can read aloud if they don't know what to say */
   .words { background: var(--paper, #fff); border-radius: 18px; padding: 14px 16px; box-shadow: inset 0 0 0 1px var(--paper-dark); }
@@ -202,7 +216,7 @@
       </button>
       <button class="side" id="writeBtn" type="button"><span style="background: var(--cyan-pale)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h8"/></svg></span>Write instead</button>
     </div>
-    <p class="ghost" style="text-align: center" id="footnote">No sign-in needed.</p>
+    <p class="ghost" style="text-align: center" id="footnote">Only people with this link can add to it.</p>
   </section>
 
   <!-- CHECK -->
@@ -283,6 +297,7 @@
 <script type="module">
 import { api, $, $$, toast, share, escapeHtml, firstName, verb, recorderMime, uploadVideo, botCheck, myBoards } from '/app.js'
 import { setNavTitle } from '/brand.js'
+import { frameById } from '/frames.js'
 
 const cardId = location.pathname.split('/')[2]
 const editToken = new URLSearchParams(location.search).get('edit')
@@ -313,6 +328,15 @@ if (card.clipCount && card.names?.length && !editToken) {
   $$('#record .video.cam, #check .as-reel').forEach((box) => box.insertAdjacentHTML('beforeend', '<div class="skin" aria-hidden="true"></div>'))
   $$('#record .frame, #check .frame').forEach((fr) => { fr.dataset.vibe = card.vibe || 'postcard'; fr.insertAdjacentHTML('beforeend', `<span class="skin-tab" aria-hidden="true">${eye} <b>${escapeHtml(first)}</b></span>`) })
 }
+// the host's frame (the card standard): the camera and the playback sit in its window, with the name plate pinned on
+{
+  const fr = frameById(card.frame)
+  if (fr) $$('#record .video.cam, #check .as-reel').forEach((box) => {
+    box.classList.add('framed'); box.style.setProperty('--fink', fr.ink || '#3A2A1E')
+    box.insertAdjacentHTML('beforeend', `<img class="fart" src="/frames/${fr.id}.webp" alt="">`)
+    if (box.matches('.cam')) box.insertAdjacentHTML('beforeend', `<div class="tagname" aria-hidden="true"><b>Your name</b></div>`)
+  })
+}
 // how long is left, when the host set a last day: said up front, not only after it has passed
 if (card.deadlineAt && !card.deadlinePassed && !editToken) {
   const ms = new Date(card.deadlineAt) - Date.now()
@@ -338,6 +362,7 @@ if (me && !new URLSearchParams(location.search).has('behalf')) {
 const embedded = window.self !== window.top
 // the host adding a video someone sent them: same page, but every "you" becomes "they"
 const behalf = embedded && new URLSearchParams(location.search).has('behalf')
+if (behalf) $$('.cam .tagname b').forEach((t) => { t.textContent = 'Their name' })
 if (behalf) {
   $('#behalfNote').classList.remove('hidden')
   document.querySelectorAll('#checkForm label.field > span:first-child, #writeForm label.field > span:first-child').forEach((s) => { s.firstChild.textContent = s.firstChild.textContent.replace('Your name', 'Their name').replace('Where you are', 'Where they are') })
@@ -357,7 +382,8 @@ if (myBoard && !embedded) {
 $('#hostLine').textContent = `${card.hostName} is making this for`
 $('#title').textContent = `${first}`
 const hostFirst = firstName(card.hostName)
-setNavTitle(`${card.moment === 'memory' ? 'In memory of' : 'For'} ${escapeHtml(first)} <small>· from ${escapeHtml(hostFirst)}</small>`)
+// the "· from Sam" part only where there's room: on a phone the bar shows just who it's for
+setNavTitle(`${card.moment === 'memory' ? 'In memory of' : 'For'} ${escapeHtml(first)} <small class="wide">· from ${escapeHtml(hostFirst)}</small>`)
 const TONE = { funny: 'make them laugh', heartfelt: 'say the real thing', hype: 'big energy', quiet: 'slow down, plain words' }
 $('#av').textContent = hostFirst.slice(0, 1).toUpperCase()
 $('#who').innerHTML = `<b>${escapeHtml(hostFirst)}</b> asks you`
@@ -403,7 +429,7 @@ if (card.hasIntro) {
   $('#hearBtn').classList.remove('hidden'); $('#hearBtn').lastChild.textContent = `Hear ${hostFirst}`
   $('#hearBtn').onclick = () => { const v = $('#introVid'); v.src = `/api/cards/${cardId}/intro`; v.classList.toggle('hidden'); if (!v.classList.contains('hidden')) v.play() }
 }
-if (card.moment === 'blessing') { $('#footnote').textContent = `No sign-in needed. Only people with this link can add to it, and ${first} sees it when ${hostFirst} sends it.` } else $('#footnote').textContent = card.clipCount && !card.names?.length ? `No sign-in needed. ${card.clipCount} ${card.clipCount === 1 ? 'person is' : 'people are'} already in.` : 'No sign-in needed.'
+if (card.moment === 'blessing') { $('#footnote').textContent = `Only people with this link can add to it, and ${first} sees it when ${hostFirst} sends it.` } else $('#footnote').textContent = card.clipCount && !card.names?.length ? `No sign-in needed. ${card.clipCount} ${card.clipCount === 1 ? 'person is' : 'people are'} already in.` : 'No sign-in needed.'
 // closed or full: never a dead end, and never "go ask someone". Offer a card of their own for the same person.
 if (card.notYet) {
   $('#howto').classList.add('hidden')

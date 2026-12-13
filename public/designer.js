@@ -4,6 +4,7 @@
 // The preview is the real cover: public/cover.js is the same code the reel maker films.
 import { coverHtml, LOOK_SWATCH, HEADLINES, PRESETS, DESIGN_OPTIONS as O, cleanDesign } from '/cover.js'
 import { escapeHtml as esc } from '/app.js'
+import { FRAMES } from '/frames.js'
 
 // keep in step with src/catalog.js looksFor / songsFor and stitcher/stitch.js pickMusic
 export function looksFor(vibes, moment) {
@@ -32,7 +33,8 @@ export function quickLines(moment, now = new Date()) {
 
 const CSS = `
 .dz { display: grid; gap: 18px; align-items: start; }
-@media (min-width: 720px) { .dz { grid-template-columns: 260px minmax(0, 1fr); } .dz-stage { position: sticky; top: 76px; } }
+/* sized by the space the designer actually has (its container), not the window: on a desktop it can sit in a narrow column */
+@container dz (min-width: 600px) { .dz { grid-template-columns: 260px minmax(0, 1fr); } .dz-stage { position: sticky; top: 76px; } }
 .dz-stage { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .dz-phone { width: 216px; height: 384px; border-radius: 26px; overflow: hidden; position: relative; background: #1A1410; box-shadow: 0 0 0 6px #1A1410, 0 18px 40px rgba(0,0,0,0.25); flex: none; }
 .dz-phone iframe { position: absolute; left: 0; top: 0; width: 720px; height: 1280px; border: 0; transform: scale(0.3); transform-origin: 0 0; pointer-events: none; }
@@ -47,15 +49,15 @@ const CSS = `
 .dz-h { font-size: 12px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-ghost, #8A8076); margin: 0 0 8px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .dz-h small { text-transform: none; letter-spacing: 0; font-weight: 600; }
 .dz-h button { border: 0; background: none; color: var(--pink-deep, #B01E58); font: 700 13px 'DM Sans', sans-serif; letter-spacing: 0; text-transform: none; cursor: pointer; padding: 0; }
-.dz-row { display: flex; gap: 12px; overflow-x: auto; padding: 4px 2px 8px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.dz-row { display: flex; flex-wrap: wrap; gap: 12px; padding: 4px 2px 8px; } /* every choice stays in view: rows wrap, nothing hides off the edge */
 .dz-row::-webkit-scrollbar { display: none; }
 .dz-look { flex: none; width: 70px; border: 0; background: transparent; padding: 0; cursor: pointer; font: 600 12px 'DM Sans', sans-serif; color: var(--ink, #1A1410); display: flex; flex-direction: column; align-items: center; gap: 6px; scroll-snap-align: start; }
 .dz-look .sw { width: 60px; height: 60px; border-radius: 50%; position: relative; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,0.12); transition: transform .15s; display: block; }
 .dz-look .sw i { position: absolute; left: 0; right: 0; bottom: 0; height: 38%; }
 .dz-look .sw b { position: absolute; left: 0; right: 0; top: 14px; text-align: center; font: 400 22px 'DM Serif Display', serif; }
 .dz-look[aria-checked=true] .sw { box-shadow: 0 0 0 3px var(--paper, #F5F0E8), 0 0 0 6px var(--ink, #1A1410); transform: scale(1.04); }
-.dz-look span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 70px; }
-.dz-tools { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; border-bottom: 1.5px solid var(--line, #E3DACB); margin-bottom: 10px; }
+.dz-look span:last-child { max-width: 76px; text-align: center; line-height: 1.2; } /* full names ("Kraft parcel"), on two lines if needed */
+.dz-tools { display: flex; flex-wrap: wrap; gap: 2px 6px; border-bottom: 1.5px solid var(--line, #E3DACB); margin-bottom: 10px; }
 .dz-tools::-webkit-scrollbar { display: none; }
 .dz-tool { flex: none; border: 0; background: none; padding: 10px 10px 9px; font: 700 14px 'DM Sans', sans-serif; color: var(--ink-faded, #6B6158); cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1.5px; }
 .dz-tool[aria-selected=true] { color: var(--ink, #1A1410); border-color: var(--pink, #D4266A); }
@@ -82,17 +84,24 @@ const CSS = `
 .dz-song .nm { flex: 1; min-width: 0; }
 .dz-song .ck { font-weight: 800; color: var(--pink-deep, #B01E58); visibility: hidden; }
 .dz-song[aria-checked=true] .ck { visibility: visible; }
+.dz-frames { display: flex; flex-wrap: wrap; gap: 10px; }
+.dz-frame { width: 72px; padding: 0; border: 0; background: none; cursor: pointer; text-align: center; font: inherit; font-size: 12px; line-height: 1.2; color: inherit; }
+.dz-frame .fr { display: block; width: 72px; height: 128px; border-radius: 8px; margin-bottom: 4px; background: #2B2116 center / cover no-repeat; box-shadow: 0 0 0 1px rgba(26,20,16,.12); position: relative; overflow: hidden; }
+.dz-frame .fr::before { content: ''; position: absolute; inset: 0; background: linear-gradient(160deg, #7ECDD5, #F4C0D1); z-index: -1; }
+.dz-frame.none .fr { background: linear-gradient(160deg, #7ECDD5, #F4C0D1); display: grid; place-items: center; font-weight: 700; color: #1A1410; }
+.dz-frame[aria-checked=true] .fr { box-shadow: 0 0 0 3px #D4266A; }
 `
 const PLAY = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>'
 const STOP = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>'
 const TOOLS = [['look', 'Start from'], ['paper', 'Paper'], ['edge', 'Edge'], ['decor', 'Decorations'], ['fall', 'Falling'], ['type', 'Lettering'], ['accent', 'Color']]
 
-// root: an element to fill. value: { vibe, design, song, headline } (changed in place). data(): { first, host, n, prompt, moment }.
+// root: an element to fill. value: { vibe, design, song, headline, frame } (changed in place). data(): { first, host, n, prompt, moment }.
 // photo (card page only): { url() -> string|null, add(file) -> Promise, remove() -> Promise }. onChange(value): after any change.
 export function mountDesigner(root, { catalog, value, data, photo = null, onChange = () => {} }) {
   if (!document.getElementById('dz-css')) document.head.insertAdjacentHTML('beforeend', `<style id="dz-css">${CSS}</style>`)
   const audio = new Audio(); audio.preload = 'none'
   let playing = null, shownMood = null, tool = 'look'
+  root.style.container = 'dz / inline-size' // the layout follows the space it's given (see @container dz)
   root.innerHTML = `<div class="dz">
     <div class="dz-stage"><div class="dz-phone"><iframe title="Preview of the cover" tabindex="-1" sandbox="allow-scripts allow-same-origin"></iframe></div>
       <button type="button" class="dz-replay">&#8635; Play it again</button></div>
@@ -102,6 +111,7 @@ export function mountDesigner(root, { catalog, value, data, photo = null, onChan
         <div class="dz-row dz-opts"></div><p class="dz-note dz-optnote"></p></div>
       <div><p class="dz-h">First line <small>optional</small></p><div class="dz-quick"></div><input class="dz-in dz-head" maxlength="${catalog.headlineMax || 40}" autocomplete="off" aria-label="First line of the cover"></div>
       ${photo ? '<div><p class="dz-h">Photo <small>optional</small></p><div class="dz-photo"><span class="th"></span><button type="button" class="dz-btn dz-addph"></button><button type="button" class="dz-btn quiet dz-rmph hidden">Remove</button><input type="file" accept="image/*" class="hidden dz-file"></div></div>' : ''}
+      <div><p class="dz-h">Around each message <small>optional</small></p><div class="dz-frames" role="radiogroup" aria-label="Frame around each message"></div><p class="dz-note dz-framenote"></p></div>
       <div><p class="dz-h">Song</p><div class="dz-row dz-moods" role="group" aria-label="Kind of song"></div><div class="dz-songs" role="radiogroup" aria-label="Song"></div><p class="dz-note dz-songnote"></p></div>
     </div></div>`
   const $ = (s) => root.querySelector(s)
@@ -179,6 +189,15 @@ export function mountDesigner(root, { catalog, value, data, photo = null, onChan
       $('.dz-songnote').textContent = 'It plays softly under everyone, never over a voice.'
     }
   }
+  // the illustrated border every video in the reel is set into (public/frames.js). A quiet card is offered the quiet ones.
+  function drawFrames() {
+    const list = FRAMES.filter((f) => !memorial() || f.quiet || f.collection === 'Everyday')
+    if (value.frame && !list.some((f) => f.id === value.frame)) value.frame = null
+    $('.dz-frames').innerHTML = `<button type="button" class="dz-frame none" role="radio" data-frame="" aria-checked="${!value.frame}"><span class="fr">Full</span>Full screen</button>` +
+      list.map((f) => `<button type="button" class="dz-frame" role="radio" data-frame="${f.id}" aria-checked="${value.frame === f.id}"><span class="fr" style="background-image:url('/frames/${f.id}.webp')"></span>${esc(f.label)}</button>`).join('')
+    const f = FRAMES.find((x) => x.id === value.frame)
+    $('.dz-framenote').textContent = f ? `Every message sits inside this frame, with the person's name written on it.` : 'Each message fills the screen, with a name tag in the corner.'
+  }
   function drawPhoto() {
     if (!photo) return
     const u = photo.url()
@@ -205,6 +224,8 @@ export function mountDesigner(root, { catalog, value, data, photo = null, onChan
     const line = e.target.closest('[data-line]'); if (line) { value.headline = line.dataset.line; $('.dz-head').value = value.headline; preview(true); onChange(value); return }
     const mood = e.target.closest('[data-mood]')
     if (mood) { shownMood = mood.dataset.mood; if (shownMood === 'auto') { value.song = null; onChange(value) } drawSongs(); return }
+    const fr = e.target.closest('[data-frame]')
+    if (fr) { const id = fr.dataset.frame || null; if (value.frame !== id) { value.frame = id; onChange(value) } drawFrames(); return }
     const pl = e.target.closest('[data-play]')
     const song = e.target.closest('.dz-song')
     if (song) {
@@ -229,7 +250,7 @@ export function mountDesigner(root, { catalog, value, data, photo = null, onChan
   function refresh() {
     $('.dz-head').value = value.headline || ''
     $('.dz-head').placeholder = HEADLINES[data().moment] || 'A card for'
-    drawTools(); drawQuick(); drawSongs(); drawPhoto(); preview(true)
+    drawTools(); drawQuick(); drawFrames(); drawSongs(); drawPhoto(); preview(true)
   }
   refresh()
   return { refresh, stop }

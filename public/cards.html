@@ -132,7 +132,8 @@ async function draw() {
   const paint = (list) => {
     const groups = [
       ['Needs you', list.filter((b) => b.status === 'ready' || b.status === 'failed')],
-      ['Collecting', list.filter((b) => ['open', 'queued', 'stitching', undefined, ''].includes(b.status))],
+      ['Collecting', list.filter((b) => ['open', undefined, ''].includes(b.status))],
+      ['Being made', list.filter((b) => b.status === 'queued' || b.status === 'stitching')],
       ['Delivered', list.filter((b) => b.status === 'sent')],
       ['Finished', list.filter((b) => b.status === 'gone' || b.status === 'expired')],
     ].filter(([, l]) => l.length)

@@ -200,3 +200,8 @@ body.bless .logo b, body.bless .wordmark { color: var(--ink); }
 .rail .btn { font-size: 12px; }
 /* Blessing pages are read by every age: helper text at a size older eyes can manage */
 body.bless .ghost, body.bless .muted { font-size: 15px; }
+
+/* the short name the card will use, under the name field, with a one-tap way to keep it whole */
+.namehint { margin: -6px 0 2px; font-size: 14px; color: var(--ink-faded); }
+.namehint b { color: var(--ink); }
+.linkish { background: none; border: 0; padding: 0; min-height: 0; width: auto; font: inherit; font-weight: 700; color: var(--pink-deep); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

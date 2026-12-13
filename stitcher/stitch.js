@@ -24,9 +24,12 @@ const require_ = createRequire(import.meta.url)
 // The short name used everywhere a card speaks about its person: "Rosa Garcia" is Rosa, "Rosa and Sam Lee" is
 // Rosa & Sam, "Aunt Rosa" and "The Garcias" stay whole. A list with commas is kept as typed.
 const NAME_LEAD = /^(the|aunt|auntie|uncle|grandma|grandpa|granny|nana|papa|mama|dr\.?|mr\.?|mrs\.?|ms\.?|miss|coach|pastor|father|sister|brother|professor|prof\.?|tía|tia|tío|tio|abuela|abuelo)$/i
-const oneName = (t) => { const w = t.split(' '); return w.length > 1 && NAME_LEAD.test(w[0]) ? `${w[0]} ${w[1]}` : w[0] }
+// a double first name (Mary Ann, María José, Juan Carlos) stays whole: two words where the second is a common
+// given name. A host can also keep any name whole from the form, which joins it with no-break spaces.
+const DOUBLE = /^(ann|anne|anna|marie|maria|maría|mae|lou|louise|lynn|beth|jo|josé|jose|sue|kay|ellen|jane|elena|luisa|isabel|carlos|luis|juan|pablo|miguel|antonio|manuel|eduardo|francisco|javier)$/i
+const oneName = (t) => { const w = t.split(' '); return w.length > 1 && (NAME_LEAD.test(w[0]) || (w.length === 2 && DOUBLE.test(w[1]))) ? `${w[0]} ${w[1]}` : w[0] }
 function shortName(s) {
-  const t = String(s || '').trim().replace(/\s+/g, ' ')
+  const t = String(s || '').trim().replace(/[ \t\r\n]+/g, ' ')
   if (!t) return ''
   if (t.includes(',')) return t.slice(0, 40)
   const pair = t.split(/ (?:&|\+|and) /i)
@@ -45,6 +48,10 @@ const APP_URL = process.env.APP_URL?.replace(/\/$/, '')
 const TOKEN = process.env.STITCH_TOKEN
 const POLL_MS = Number(process.env.POLL_SECONDS || 20) * 1000
 const W = 720, H = 1280, FPS = 30
+// Frames: the illustrated border a host can pick for every message (stitcher/frames/<id>.webp, 720x1280, with a clear
+// window where the video shows). frames.json gives each one's window and name-tag box in reel pixels.
+const FRAMES = (() => { try { return Object.fromEntries(JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'frames/frames.json'), 'utf8')).frames.map((f) => [f.id, f])) } catch { return {} } })()
+const frameFor = (id) => { const f = id && FRAMES[id]; return f && fs.existsSync(path.join(path.dirname(fileURLToPath(import.meta.url)), `frames/${f.id}.webp`)) ? { ...f, file: path.join(path.dirname(fileURLToPath(import.meta.url)), `frames/${f.id}.webp`) } : null }
 const PAPER = '0xF5F0E8', INK = '0x1A1410', PINK = '0xD4266A'
 
 const THEME_BG = { postcard: '0xF5F0E8', airmail: '0xF7F3EA', quietnote: '0xF3EFE6', kraft: '0xC9A678', confettipop: '0xFFF8EE', lockernote: '0xFBFBF9', milestonegold: '0x15120F', pressedflower: '0xF6F2EA' }
@@ -179,17 +186,23 @@ const SOFT_PAPER = '0xF6F1E7'
 // soft: true for both edges, or { in, out } to pick (a wall of notes builds up, so it only fades at its first and last step)
 const softVideo = (out, soft = true) => (soft === true || soft.in ? `,fade=t=in:st=0:d=0.4:color=${SOFT_PAPER}` : '')
   + (soft === true || soft.out ? `,fade=t=out:st=${Math.max(0, out - 0.45).toFixed(2)}:d=0.45:color=${SOFT_PAPER}` : '')
-async function normalizeClip(src, dst, { seconds, hasAudio, duration, sticker, speech = null, soft = false }) {
+// frame: { window: [x, y, w, h] } when the card has a frame. The video then fills only the frame's window (cropped to it,
+// never letterboxed) and the overlay is the frame itself with the name already written in its tag.
+async function normalizeClip(src, dst, { seconds, hasAudio, duration, sticker, speech = null, soft = false, frame = null }) {
   const span = speech ? speech.end - speech.start : duration
   const out = Math.max(0.5, Math.min(span || seconds + 1, seconds + 1))
   const [fin, fout] = soft ? [0.35, 0.45] : [0.12, 0.18]
   const glue = `highpass=f=80,lowpass=f=12000,afftdn=nr=10:nf=-40:tn=1,loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,afade=t=in:st=0:d=${fin},afade=t=out:st=${(out - fout).toFixed(2)}:d=${fout}`
   // every message fills the vertical card edge to edge, like a story: a sideways video is trimmed at the sides
   // (centred) rather than shown small between bands, so a reel never mixes wide and tall people
-  const vf = [
+  const [wx, wy, ww, wh] = frame?.window || [0, 0, W, H]
+  const vf = (frame ? [
+    `[0:v]scale=${ww}:${wh}:force_original_aspect_ratio=increase,crop=${ww}:${wh},setsar=1[vid]`,
+    `color=c=0xF5F0E8:s=${W}x${H}:r=${FPS}[paper]`,
+    `[paper][vid]overlay=${wx}:${wy}:shortest=1[base]`,
+  ] : [
     `[0:v]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H}[base]`,
-    `[base][1:v]overlay=0:0,fps=${FPS}${soft ? softVideo(out) : ''},format=yuv420p[v]`,
-  ].join(';')
+  ]).concat([`[base][1:v]overlay=0:0,fps=${FPS}${soft ? softVideo(out) : ''},format=yuv420p[v]`]).join(';')
   const audioIn = hasAudio ? '[0:a]' : '[2:a]'
   const extra = hasAudio ? [] : ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo']
   await ffmpeg([
@@ -294,6 +307,8 @@ export async function stitch(job, { fetchClip, outFile, wideFile = null, shortFi
   const painter = await openPainter()
   const theme = job.theme || 'postcard'
   const png = (n) => path.join(tmp, `${n}.png`)
+  const frame = frameFor(job.frame) // null: every message fills the screen, as before
+  if (job.frame && !frame) log(`[${job.cardId}] frame "${job.frame}" not found, using full screen`)
   try {
     const first = shortName(job.recipientName)
     const parts = [], manifest = []
@@ -308,7 +323,7 @@ export async function stitch(job, { fetchClip, outFile, wideFile = null, shortFi
       await fetchClip(job.introKey, raw)
       const info = await probe(raw)
       const { speech } = await analyze(raw, info)
-      await normalizeClip(raw, norm, { speech, seconds: 20, hasAudio: info.hasAudio, duration: info.duration, sticker: await painter.sticker(job.hostName, null, png('intro-sticker'), job.moment === 'blessing') })
+      await normalizeClip(raw, norm, { speech, seconds: 20, hasAudio: info.hasAudio, duration: info.duration, sticker: frame ? await painter.frameTag(frame, job.hostName, null, png('intro-sticker')) : await painter.sticker(job.hostName, null, png('intro-sticker'), job.moment === 'blessing'), frame })
       await push(norm, { kind: 'intro', name: job.hostName, clipId: null })
     }
 
@@ -325,7 +340,7 @@ export async function stitch(job, { fetchClip, outFile, wideFile = null, shortFi
       const { flags, speech } = await analyze(raw, info)
       await onFlags(clip.id, flags, info.duration)
       if (speech) log(`[${job.cardId}]   trimmed to ${speech.start}s-${speech.end}s of ${info.duration.toFixed(1)}s`)
-      await normalizeClip(raw, norm, { speech, seconds: job.clipSeconds, hasAudio: info.hasAudio, duration: info.duration, sticker: await painter.sticker(clip.name, clip.location, png(`sticker-${i}`), job.moment === 'blessing'), soft: job.moment === 'blessing' })
+      await normalizeClip(raw, norm, { speech, seconds: job.clipSeconds, hasAudio: info.hasAudio, duration: info.duration, sticker: frame ? await painter.frameTag(frame, clip.name, clip.location, png(`sticker-${i}`)) : await painter.sticker(clip.name, clip.location, png(`sticker-${i}`), job.moment === 'blessing'), soft: job.moment === 'blessing', frame })
       items.push({ clip, norm, flags })
       fs.rmSync(raw, { force: true })
     }

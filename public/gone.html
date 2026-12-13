@@ -27,7 +27,11 @@
   <div class="done">
     <div class="pm-gone" aria-hidden="true"><span>churpie post</span><b>delivered</b><span>★ ★ ★</span></div>
     <h1>{{og:title}}</h1>
-    <p>The card may be finished. churpie deletes every reel and message 14 days after it's made, as promised. The copies people saved are theirs to keep.</p>
+    <p id="goneWhy">The card may be finished. churpie deletes every reel and message 14 days after it's made, as promised. The copies people saved are theirs to keep.</p>
+    <script>
+      // only card, board and reel links can be "finished"; any other address is just a link we don't have
+      if (!/^\/(c|h|w)\//.test(location.pathname)) document.getElementById('goneWhy').textContent = "The link may have a typo, or the page has moved. If it was a card, it may be finished: churpie deletes every reel and message 14 days after it's made, as promised."
+    </script>
     <a class="btn primary" href="/new">Start a new card</a>
   </div>
   <p class="ghost" style="text-align: center">Made a card? <a href="/lost">Find it with your email</a>.</p>

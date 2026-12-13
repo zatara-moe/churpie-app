@@ -6,6 +6,7 @@ import { Hono } from 'hono'
 import { isBusinessEmail, newId, newToken, plusDays, nowIso, sanitize, escapeHtml, firstName } from './lib.js'
 import { MOMENTS, VIBES, vibesFor, looksFor, MOODS, SONGS, songsFor, HEADLINE_MAX, isQuiet } from './catalog.js'
 import { cleanDesign, PRESETS } from '../public/cover.js'
+import { FRAME_IDS } from '../public/frames.js'
 
 const app = new Hono()
 
@@ -81,6 +82,7 @@ function publicCard(card, clipCount) {
     headline: card.cover_headline || null,
     hasPhoto: !!card.cover_photo_key,
     design: parseDesign(card.cover_design),
+    frame: card.frame || null,
     clipCount,
   }
 }
@@ -207,7 +209,7 @@ async function notifyDb(db) {
 let coverCols = false
 async function coverDb(db) {
   if (!coverCols) {
-    for (const col of ['song TEXT', 'cover_headline TEXT', 'cover_photo_key TEXT', 'cover_design TEXT']) {
+    for (const col of ['song TEXT', 'cover_headline TEXT', 'cover_photo_key TEXT', 'cover_design TEXT', 'frame TEXT']) {
       try { await db.prepare(`ALTER TABLE cards ADD COLUMN ${col}`).run() } catch {} // already there
     }
     coverCols = true
@@ -306,6 +308,12 @@ function coverChoices(b, moment) {
     else return { error: "That song isn't one we have." }
   }
   if (b.headline !== undefined) out.cover_headline = sanitize(b.headline, HEADLINE_MAX) || null
+  // the illustrated border around every message in the reel (public/frames.js); null means full screen
+  if (b.frame !== undefined) {
+    if (!b.frame) out.frame = null
+    else if (FRAME_IDS.includes(b.frame)) out.frame = b.frame
+    else return { error: "That frame isn't one we have." }
+  }
   // a design the host built layer by layer (public/cover.js). A memorial keeps only the quiet choices.
   if (b.design !== undefined) {
     const d = b.design ? cleanDesign(b.design) : null
@@ -365,7 +373,7 @@ async function tellContributors(env) {
       button: { label: 'Watch the reel', url: `${env.APP_URL}/w/${r.watch_token}?guest=1` },
       after: [
         `${until ? `It's there until ${until}. Then` : 'Soon'} churpie deletes the reel, every message and this email address, as promised.`,
-        ...(memorial ? [] : [`Is there someone you'd make one for? It's free, and starting takes a minute: ${env.APP_URL}/new`]),
+        ...(memorial ? [] : [`Is there someone you'd make one for? Starting one takes a minute: ${env.APP_URL}/new`]),
       ],
       why: "You're getting this one email because you asked to hear when the reel was opened.",
     })
@@ -551,7 +559,7 @@ app.post('/api/cards', async (c) => {
   // a Blessing card the host didn't restyle wears the Hymnal design (ivory, double rule, dove, Numbers 6:24)
   // (only when no design was sent at all: a host who picked plain Quiet note sends design: null and keeps it)
   const design = b.design !== undefined ? (b.design || null) : (moment === 'blessing' && vibe === 'quietnote' ? { ...PRESETS.hymnal } : null)
-  const cover = coverChoices({ song: b.song || null, headline: b.headline || '', design }, moment)
+  const cover = coverChoices({ song: b.song || null, headline: b.headline || '', design, frame: b.frame || null }, moment)
   let tone = ['funny', 'heartfelt', 'hype', 'quiet'].includes(b.tone) ? b.tone : null
   if (isQuiet(moment) && tone === 'hype') tone = 'quiet' // big energy never fits a memorial or a blessing
   if (moment === 'blessing' && tone === 'funny') tone = 'quiet' // nor does a joke on a prayer card
@@ -582,8 +590,8 @@ app.post('/api/cards', async (c) => {
   )
     .bind(id, hostToken, watchToken, recipientName, moment, vibe, prompt, tone, JSON.stringify(rules), hostName, hostEmail, accountType, clipSeconds, deadlineAt)
     .run()
-  if (!cover.error && (cover.song || cover.cover_headline || cover.cover_design)) {
-    await (await coverDb(c.env.DB)).prepare(`UPDATE cards SET song = ?, cover_headline = ?, cover_design = ? WHERE id = ?`).bind(cover.song || null, cover.cover_headline || null, cover.cover_design || null, id).run()
+  if (!cover.error && (cover.song || cover.cover_headline || cover.cover_design || cover.frame)) {
+    await (await coverDb(c.env.DB)).prepare(`UPDATE cards SET song = ?, cover_headline = ?, cover_design = ?, frame = ? WHERE id = ?`).bind(cover.song || null, cover.cover_headline || null, cover.cover_design || null, cover.frame || null, id).run()
   }
   c.executionCtx.waitUntil(refreshOg(c.env, id, ['invite']))
   await logEvent(c.env.DB, id, 'created')
@@ -906,7 +914,7 @@ app.post('/api/host/:token/look', async (c) => {
   if (pick.error) return bad(c, pick.error)
   const cols = Object.keys(pick)
   if (cols.length) await (await coverDb(c.env.DB)).prepare(`UPDATE cards SET ${cols.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).bind(...cols.map((k) => pick[k]), card.id).run()
-  if (cols.some((k) => k !== 'song')) c.executionCtx.waitUntil(refreshOg(c.env, card.id, ['invite']))
+  if (cols.some((k) => k !== 'song' && k !== 'frame')) c.executionCtx.waitUntil(refreshOg(c.env, card.id, ['invite']))
   return c.json({ ok: true, ...pick })
 })
 // a photo of the person, for the cover. The board shrinks it to about 900 px before sending.
@@ -1257,6 +1265,7 @@ app.post('/api/stitch/next', async (c) => {
       headline: card.cover_headline || null,
       photoKey: card.cover_photo_key || null,
       design: parseDesign(card.cover_design),
+      frame: card.frame || null,
       clips: clips.map((x) => ({ id: x.id, name: x.contributor_name, location: x.location, kind: x.kind, text: x.text, key: x.storage_key, contentType: x.content_type })),
     },
   })
@@ -1956,7 +1965,7 @@ async function page(c, file, meta, status = 200) {
   const base = c.env.APP_URL
   const m = {
     title: 'churpie.',
-    description: 'A video card from everyone who loves them. One link, a few seconds each, one reel to keep. Free.',
+    description: 'A video card from everyone who loves them. One link, a few seconds each, one reel to keep.',
     image: `${base}/og/site.png`,
     url: c.req.url,
     ...meta,
@@ -1997,7 +2006,7 @@ app.get('/c/:id', async (c) => {
   const first = firstName(card.recipient_name)
   return page(c, 'contribute.html', {
     title: `${card.host_name} is making a surprise video for ${first}`,
-    description: `Add your ${card.clip_seconds} seconds. No sign-in needed. ${card.prompt}`,
+    description: `Add your ${card.clip_seconds} seconds. ${card.prompt}`,
     image: `${c.env.APP_URL}/og/c/${card.id}.png?v=${ogV(card)}`,
   })
 })
@@ -2020,7 +2029,7 @@ app.get('/w/:token', async (c) => {
   })
 })
 
-app.notFound((c) => page(c, 'gone.html', { title: "This page isn't here anymore" }, 404))
+app.notFound((c) => page(c, 'gone.html', { title: "We can't find that page" }, 404))
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Nightly sweep: delete what has expired, and raw clips 48h after a reel exists
