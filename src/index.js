@@ -218,7 +218,7 @@ async function sendEmail(env, { to, subject, lines, button, after = [], replyTo 
     + lines.map(p).join('')
     + (button ? `<p style="margin:22px 0"><a href="${esc(button.url)}" style="display:inline-block;background:#D4266A;color:#fff;text-decoration:none;font:700 16px -apple-system,Segoe UI,Helvetica,Arial,sans-serif;padding:14px 22px;border-radius:999px">${esc(button.label)}</a></p>` : '')
     + after.map(p).join('')
-    + `<p style="margin:18px 0 0;font:13px/1.5 -apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#7A6E5C">Made by Sherwood Digital in Flagstaff, Arizona. ${esc(why)}</p></div></div>`
+    + `<p style="margin:18px 0 0;font:13px/1.5 -apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#7A6E5C">Made by <a href="https://davidzatara.com/" style="color:inherit">David Zatara</a> in Flagstaff, Arizona. ${esc(why)}</p></div></div>`
   const text = [...lines, ...(button ? [`${button.label}: ${button.url}`] : []), ...after].join('\n\n')
   const r = await fetch(env.RESEND_URL || 'https://api.resend.com/emails', { // RESEND_URL only for local testing
     method: 'POST',
