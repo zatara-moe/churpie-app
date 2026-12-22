@@ -3,6 +3,7 @@
 .occ h1 { font-family: 'DM Serif Display', Georgia, serif; font-weight: 400; font-size: 40px; line-height: 1.05; margin: 8px 0 0; }
 .occ h2 { font-family: 'DM Serif Display', Georgia, serif; font-weight: 400; font-size: 26px; line-height: 1.1; margin: 0; }
 .occ .lede { font-size: 17px; color: var(--ink-faded); }
+.occ .lede a { color: var(--pink-deep); font-weight: 700; }
 .occ .hero-card { width: 100%; height: auto; border-radius: 18px; box-shadow: 0 14px 34px rgba(26,20,16,0.14); transform: rotate(-1deg); }
 .occ .cta-sub { text-align: center; font-size: 13px; color: var(--ink-faded); font-weight: 600; }
 .occ .cta-sub span { display: inline-block; margin: 0 6px; }
